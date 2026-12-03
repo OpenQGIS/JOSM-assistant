@@ -3,7 +3,9 @@ from josm_assistant.common import (
     PBF_FORMAT,
     PRESETS_DIR,
     convert_osm,
+    ensure_distinct_paths,
     find_osmium,
+    has_josm_pending_actions,
     is_xml_header,
     load_expr_file,
     load_presets,
@@ -11,6 +13,7 @@ from josm_assistant.common import (
     output_format_for,
     run_cmd,
     strip_osm_suffix,
+    warn_josm_pending_actions,
 )
 
 __all__ = [
@@ -18,7 +21,9 @@ __all__ = [
     "PBF_FORMAT",
     "PRESETS_DIR",
     "convert_osm",
+    "ensure_distinct_paths",
     "find_osmium",
+    "has_josm_pending_actions",
     "is_xml_header",
     "load_expr_file",
     "load_presets",
@@ -26,4 +31,5 @@ __all__ = [
     "output_format_for",
     "run_cmd",
     "strip_osm_suffix",
+    "warn_josm_pending_actions",
 ]

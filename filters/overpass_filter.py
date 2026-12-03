@@ -8,6 +8,7 @@
 """
 
 import argparse
+import re
 import subprocess
 import sys
 import tempfile
@@ -22,18 +23,37 @@ if str(ROOT_DIR) not in sys.path:
 from josm_assistant.common import find_osmium, output_format_for
 
 DEFAULT_ENDPOINT = "https://overpass-api.de/api/interpreter"
+REMARK_RE = re.compile(r"<remark>(.*?)</remark>", re.IGNORECASE | re.DOTALL)
 
 
-def build_query(bbox, keys, timeout):
+def build_query(bbox, keys, timeout, types="nwr"):
     left, bottom, right, top = bbox
     statements = []
     for key in keys:
         escaped = key.replace('"', '\\"')
-        statements.append('  way["%s"](%s,%s,%s,%s);' % (escaped, bottom, left, top, right))
-        statements.append('  relation["%s"](%s,%s,%s,%s);' % (escaped, bottom, left, top, right))
+        if types == "nwr":
+            statements.append('  nwr["%s"](%s,%s,%s,%s);' % (escaped, bottom, left, top, right))
+        else:
+            statements.append('  way["%s"](%s,%s,%s,%s);' % (escaped, bottom, left, top, right))
+            statements.append('  relation["%s"](%s,%s,%s,%s);' % (escaped, bottom, left, top, right))
     body = "\n".join(statements)
     return ("[out:xml][timeout:%d];\n(\n%s\n);\nout body;\n>;\nout body qt;\n"
             % (timeout, body))
+
+
+def validate_overpass_xml(payload):
+    """校验 Overpass 返回是否为有效 OSM XML 且不含超时/限流 remark 报错。"""
+    head = payload[:512].lstrip()
+    if not (head.startswith(b"<?xml") or b"<osm" in head):
+        return "返回内容不是有效 OSM XML（可能是 Overpass 限流或 HTML 错误页）"
+    text = payload.decode("utf-8", errors="replace")
+    match = REMARK_RE.search(text)
+    if match:
+        remark = match.group(1).strip()
+        lower = remark.lower()
+        if any(word in lower for word in ("error", "timed out", "timeout", "memory", "abort")):
+            return "Overpass 返回错误 remark：" + remark
+    return None
 
 
 def main():
@@ -45,9 +65,12 @@ def main():
                         help="输出 .osm（--fetch 时默认 overpass_result.osm）或 .osm.pbf")
     parser.add_argument("--key", action="append", default=[],
                         help="标签 key，可重复；默认 natural/landuse/water/waterway")
+    parser.add_argument("--types", choices=("nwr", "wr"), default="nwr",
+                        help="查询对象类型：nwr（含独立节点，默认）或 wr（仅 way+relation）")
     parser.add_argument("--timeout", type=int, default=180, help="Overpass 超时秒数")
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="Overpass 服务地址")
     parser.add_argument("--fetch", action="store_true", help="联网下载并保存；默认只打印查询")
+    parser.add_argument("--no-verify", action="store_true", help="跳过 check-refs -r 校验")
     args = parser.parse_args()
 
     parts = [p.strip() for p in args.bbox.split(",")]
@@ -61,10 +84,10 @@ def main():
         parser.error("--bbox 坐标范围不合法")
 
     keys = args.key or ["natural", "landuse", "water", "waterway"]
-    query = build_query(bbox, keys, args.timeout)
+    query = build_query(bbox, keys, args.timeout, types=args.types)
 
     print("技术路线：Overpass 按需下载")
-    print("标签 key：%s" % ", ".join(keys))
+    print("标签 key：%s（对象类型：%s）" % (", ".join(keys), args.types))
     print("--- Overpass QL ---")
     print(query)
     print("-------------------")
@@ -94,6 +117,11 @@ def main():
         print("服务返回空数据")
         return 1
 
+    err = validate_overpass_xml(payload)
+    if err:
+        print("! " + err)
+        return 1
+
     target.parent.mkdir(parents=True, exist_ok=True)
     if out_format == "osm":
         target.write_bytes(payload)
@@ -106,6 +134,13 @@ def main():
             rc = subprocess.run(cmd).returncode
             if rc != 0:
                 return rc
+
+    if not args.no_verify and osmium:
+        print("引用完整性检查（含 relation 成员）：")
+        rc = subprocess.run([osmium, "check-refs", "-r", str(target)]).returncode
+        if rc != 0:
+            print("! check-refs -r 失败，退出码 %d" % rc)
+            return rc
 
     print("完成：%s，%.2f MB" % (target, target.stat().st_size / 1024 / 1024))
     print("JOSM 打开后照常编辑、Ctrl+S 保存与上传；本文件保留了标签与元数据。")

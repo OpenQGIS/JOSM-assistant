@@ -23,6 +23,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from josm_assistant.common import (
     PBF_FORMAT,
+    ensure_distinct_paths,
     find_osmium,
     load_expr_file,
     load_presets,
@@ -30,6 +31,7 @@ from josm_assistant.common import (
     output_format_for,
     run_cmd,
     strip_osm_suffix,
+    warn_josm_pending_actions,
 )
 
 
@@ -109,8 +111,11 @@ def verify(target, osmium):
         log("  ! 版本元数据缺失或只覆盖部分对象，请勿直接上传")
 
     log("")
-    log("引用完整性检查：")
-    run_cmd([osmium, "check-refs", target])
+    log("引用完整性检查（含 relation 成员）：")
+    rc = run_cmd([osmium, "check-refs", "-r", target])
+    if rc != 0:
+        log("! 引用完整性检查发现缺失对象（退出码 %d），请检查是否因空间切片导致跨边界 relation 残缺。" % rc)
+    return rc
 
 
 def print_presets(presets):
@@ -175,6 +180,7 @@ def main():
 
     try:
         out_format = output_format_for(target)
+        ensure_distinct_paths(source, target)
     except ValueError as exc:
         parser.error(str(exc))
 
@@ -189,6 +195,10 @@ def main():
         return 2
     if osmium is None:
         osmium = "osmium"  # dry-run 只打印命令，无须真实路径
+
+    if not args.dry_run:
+        warn_josm_pending_actions(source)
+        target.parent.mkdir(parents=True, exist_ok=True)
 
     log("使用 osmium：" + osmium)
     log("表达式：" + ", ".join(args.exprs))
@@ -205,7 +215,9 @@ def main():
                 log("! 命令失败，退出码 %d" % rc)
                 return rc
         if not args.dry_run and not args.no_verify:
-            verify(target, osmium)
+            verify_rc = verify(target, osmium)
+            if verify_rc:
+                return verify_rc
     finally:
         if workdir != str(target.parent) and os.path.isdir(workdir):
             for item in Path(workdir).iterdir():

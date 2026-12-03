@@ -22,7 +22,13 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from josm_assistant.common import find_osmium, output_format_for, strip_osm_suffix
+from josm_assistant.common import (
+    ensure_distinct_paths,
+    find_osmium,
+    output_format_for,
+    strip_osm_suffix,
+    warn_josm_pending_actions,
+)
 
 
 def tags_of(obj):
@@ -39,7 +45,7 @@ def is_area_relation(rel):
 
 
 class CollectMatches(osmium.SimpleHandler):
-    """第 1 遍：找出命中的对象和直接引用的成员。"""
+    """第 1 遍：找出命中的对象和直接引用的成员（含嵌套子 relation）。"""
 
     def __init__(self, keys, include_lines):
         super().__init__()
@@ -49,6 +55,7 @@ class CollectMatches(osmium.SimpleHandler):
         self.relations = set()
         self.nodes = set()
         self.ref_ways = set()
+        self.ref_relations = set()
         self.matched_way_count = 0
         self.matched_rel_count = 0
 
@@ -72,6 +79,29 @@ class CollectMatches(osmium.SimpleHandler):
                     self.nodes.add(member.ref)
                 elif member.type == "w":
                     self.ref_ways.add(member.ref)
+                elif member.type == "r":
+                    self.ref_relations.add(member.ref)
+
+
+class CollectSubRelations(osmium.SimpleHandler):
+    """递归补齐被父 relation 引用的子 relation 及其成员。"""
+
+    def __init__(self, wanted_relations):
+        super().__init__()
+        self.wanted_relations = wanted_relations
+        self.nodes = set()
+        self.ways = set()
+        self.sub_relations = set()
+
+    def relation(self, rel):
+        if rel.id in self.wanted_relations:
+            for member in rel.members:
+                if member.type == "n":
+                    self.nodes.add(member.ref)
+                elif member.type == "w":
+                    self.ways.add(member.ref)
+                elif member.type == "r":
+                    self.sub_relations.add(member.ref)
 
 
 class CollectWayNodes(osmium.SimpleHandler):
@@ -136,8 +166,12 @@ def main():
     target = Path(args.output) if args.output else source.with_name(f"{strip_osm_suffix(source)}_filtered.osm")
     try:
         out_format = output_format_for(target)
+        ensure_distinct_paths(source, target)
     except ValueError as exc:
         parser.error(str(exc))
+
+    warn_josm_pending_actions(source)
+    target.parent.mkdir(parents=True, exist_ok=True)
 
     started = time.time()
     print("路线：pyosmium 自定义过滤（三遍扫描）")
@@ -150,6 +184,15 @@ def main():
     collector = CollectMatches(keys, args.include_lines)
     osmium.apply(osmium.io.Reader(str(source), types=bits.WAY | bits.RELATION), collector)
     print("  命中 way %d，relation %d" % (collector.matched_way_count, collector.matched_rel_count))
+
+    pending_rels = collector.ref_relations - collector.relations
+    while pending_rels:
+        collector.relations |= pending_rels
+        sub = CollectSubRelations(pending_rels)
+        osmium.apply(osmium.io.Reader(str(source), types=bits.RELATION), sub)
+        collector.nodes |= sub.nodes
+        collector.ref_ways |= sub.ways
+        pending_rels = sub.sub_relations - collector.relations
 
     print("第 2/3 遍：补全被引用 way 的节点 ...", flush=True)
     way_nodes = CollectWayNodes(collector.ways | collector.ref_ways)
@@ -169,11 +212,15 @@ def main():
     if not args.no_verify:
         osmium_bin = find_osmium()
         if osmium_bin:
-            print("引用完整性检查：")
-            subprocess.run([osmium_bin, "check-refs", str(target)])
+            print("引用完整性检查（含 relation 成员）：")
+            rc = subprocess.run([osmium_bin, "check-refs", "-r", str(target)]).returncode
+            if rc != 0:
+                print("! check-refs -r 失败，退出码 %d" % rc)
+                return rc
         else:
             print("未找到 osmium 命令行，跳过 check-refs")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

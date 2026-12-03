@@ -17,7 +17,7 @@ BUILTIN_PRESETS = {
     "road": ["nw/highway", "r/type=restriction"],
     "building": ["a/building", "n/building"],
     "water": ["nw/waterway", "nw/natural=water", "r/natural=water"],
-    "rail": ["nw/railway", "r/type=route"],
+    "rail": ["nw/railway", "r/route=train,subway,light_rail,tram,railway,monorail"],
     "poi": ["n/amenity", "n/shop", "n/office", "n/tourism"],
     "boundary": ["r/boundary=administrative", "nw/boundary=administrative"],
     "area": ["a/natural", "a/landuse", "a/water", "a/waterway"],
@@ -128,6 +128,37 @@ def is_xml_header(source):
     return head.lstrip().startswith(b"<?xml") or b"<osm" in head
 
 
+def ensure_distinct_paths(source, target):
+    """防止输入输出指向同一文件导致边读边覆写损坏源数据。"""
+    if source.expanduser().resolve() == target.expanduser().resolve():
+        raise ValueError("输出路径不能与输入文件相同，否则会覆盖损坏源文件：" + str(target))
+
+
+def has_josm_pending_actions(source):
+    """流式检测 OSM XML 是否含 JOSM 未上传的 action='modify'/'delete' 标记。"""
+    if not is_xml_header(source):
+        return False
+    needles = (b"action='modify'", b'action="modify"',
+               b"action='delete'", b'action="delete"')
+    overlap = b""
+    with source.open("rb") as fh:
+        while True:
+            chunk = fh.read(1024 * 1024)
+            if not chunk:
+                return False
+            buf = overlap + chunk
+            if any(n in buf for n in needles):
+                return True
+            overlap = buf[-32:]
+
+
+def warn_josm_pending_actions(source):
+    if has_josm_pending_actions(source):
+        log("! 警告：输入 XML 含 JOSM 未上传的本地修改标记（action=modify/delete）。")
+        log("  osmium / pyosmium 不会保留该属性，原有正 ID 要素的待上传状态会丢失；")
+        log("  请先在 JOSM 上传源文件中的修改，再对输出文件继续编辑。")
+
+
 def run_cmd(cmd, dry_run=False, capture=True):
     log("+ " + " ".join(str(c) for c in cmd))
     if dry_run:
@@ -143,12 +174,19 @@ def run_cmd(cmd, dry_run=False, capture=True):
 
 
 def convert_osm(source, target, out_format, verify_refs=True):
-    """使用 osmium cat 进行 OSM/PBF 无损格式转换，并可选做 check-refs 引用检查。"""
+    """使用 osmium cat 进行 OSM/PBF 无损格式转换，并可选做 check-refs -r 引用检查。"""
+    try:
+        ensure_distinct_paths(source, target)
+    except ValueError as exc:
+        log("! " + str(exc))
+        return 2
+
     osmium = find_osmium()
     if not osmium:
         log("! 找不到 osmium。请用 D:/Miniforge3/Library/bin/osmium.exe，或设置 OSMIUM_BIN 环境变量。")
         return 2
 
+    warn_josm_pending_actions(source)
     log("输入：" + str(source) + " (%.2f MB)" % (source.stat().st_size / 1024 / 1024))
     log("输出：" + str(target))
     log("使用：" + osmium)
@@ -166,10 +204,10 @@ def convert_osm(source, target, out_format, verify_refs=True):
             return rc
 
         if verify_refs:
-            log("校验引用完整性 ...")
-            rc = run_cmd([osmium, "check-refs", str(tmp)], capture=False)
+            log("校验引用完整性（含 relation 成员）...")
+            rc = run_cmd([osmium, "check-refs", "-r", str(tmp)], capture=False)
             if rc != 0:
-                log("! check-refs 失败，退出码 %d" % rc)
+                log("! check-refs -r 失败，退出码 %d" % rc)
                 return rc
 
         shutil.move(str(tmp), str(target))
