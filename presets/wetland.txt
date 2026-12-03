@@ -1,8 +1,9 @@
-# 湿地、水域、河道与滨海滩涂用地
+# 湿地、水域、河道、水坝堤岸与滨海滩涂用地
 a/natural=wetland,water,mud,shoal,sand,beach
 a/wetland
 a/water
 nwa/waterway
 r/waterway
 w/natural=coastline
+nwa/man_made=dyke,embankment,breakwater,groyne
 a/landuse=reservoir,basin,salt_pond,aquaculture

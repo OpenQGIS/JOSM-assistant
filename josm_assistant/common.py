@@ -20,7 +20,14 @@ BUILTIN_PRESETS = {
     "rail": ["nw/railway", "r/route=train,subway,light_rail,tram,railway,monorail"],
     "poi": ["n/amenity", "n/shop", "n/office", "n/tourism"],
     "boundary": ["r/boundary=administrative", "nw/boundary=administrative"],
-    "area": ["a/natural", "a/landuse", "a/water", "a/waterway"],
+    "area": [
+        "a/natural",
+        "a/landuse",
+        "a/water",
+        "a/waterway",
+        "nw/waterway=dam,weir,lock_gate,sluice_gate",
+        "nwa/man_made=dyke,embankment,breakwater,groyne",
+    ],
     "toll": [
         "nwa/barrier=toll_booth",
         "n/highway=toll_gantry,motorway_junction",
@@ -37,6 +44,7 @@ BUILTIN_PRESETS = {
         "nwa/waterway",
         "r/waterway",
         "w/natural=coastline",
+        "nwa/man_made=dyke,embankment,breakwater,groyne",
         "a/landuse=reservoir,basin,salt_pond,aquaculture",
     ],
     "forest": [

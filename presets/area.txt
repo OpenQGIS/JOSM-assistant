@@ -1,5 +1,7 @@
-# 用地覆盖面（自然地物面、土地利用、水域面）
+# 用地覆盖面（自然地物面、土地利用、水域面）及水坝/堤岸设施
 a/natural
 a/landuse
 a/water
 a/waterway
+nw/waterway=dam,weir,lock_gate,sluice_gate
+nwa/man_made=dyke,embankment,breakwater,groyne
