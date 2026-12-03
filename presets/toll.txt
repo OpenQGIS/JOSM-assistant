@@ -1,0 +1,8 @@
+# 高速收费站、互通、服务区与高等级路网
+nwa/barrier=toll_booth
+n/highway=toll_gantry,motorway_junction
+nwa/highway=services,rest_area
+nw/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link
+a/landuse=highway
+r/route=road
+r/type=restriction

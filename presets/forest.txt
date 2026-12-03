@@ -1,0 +1,4 @@
+# 森林、林地、灌木草地与林带覆盖
+a/natural=wood,scrub,heath,grassland
+a/landuse=forest,orchard,vineyard,plant_nursery,meadow,grass
+w/natural=tree_row

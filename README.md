@@ -16,7 +16,10 @@ JOSM-assistant/
 │   └── osm_to_pbf.py         # .osm (XML) -> .osm.pbf
 ├── presets/                  # 场景预设过滤表达式（可直接新增 .txt 扩展）
 │   ├── area.txt              # 用地覆盖面（natural/landuse/water/waterway）
-│   ├── road.txt              # 路网与转向限制
+│   ├── forest.txt            # 森林、林地、灌木草地与林带覆盖
+│   ├── wetland.txt           # 湿地、水域、河道与滨海滩涂用地
+│   ├── toll.txt              # 高速收费站、互通、服务区与高等级路网
+│   ├── road.txt              # 全量路网与转向限制
 │   ├── building.txt          # 建筑轮廓与建筑点
 │   ├── water.txt             # 水系与水域关系
 │   ├── rail.txt              # 铁路与路线关系

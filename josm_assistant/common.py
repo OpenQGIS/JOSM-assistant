@@ -21,6 +21,29 @@ BUILTIN_PRESETS = {
     "poi": ["n/amenity", "n/shop", "n/office", "n/tourism"],
     "boundary": ["r/boundary=administrative", "nw/boundary=administrative"],
     "area": ["a/natural", "a/landuse", "a/water", "a/waterway"],
+    "toll": [
+        "nwa/barrier=toll_booth",
+        "n/highway=toll_gantry,motorway_junction",
+        "nwa/highway=services,rest_area",
+        "nw/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link",
+        "a/landuse=highway",
+        "r/route=road",
+        "r/type=restriction",
+    ],
+    "wetland": [
+        "a/natural=wetland,water,mud,shoal,sand,beach",
+        "a/wetland",
+        "a/water",
+        "nwa/waterway",
+        "r/waterway",
+        "w/natural=coastline",
+        "a/landuse=reservoir,basin,salt_pond,aquaculture",
+    ],
+    "forest": [
+        "a/natural=wood,scrub,heath,grassland",
+        "a/landuse=forest,orchard,vineyard,plant_nursery,meadow,grass",
+        "w/natural=tree_row",
+    ],
 }
 
 
