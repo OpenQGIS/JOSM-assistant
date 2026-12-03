@@ -11,9 +11,10 @@ JOSM-assistant/
 │   ├── josm_quick_filter.py  # 路线 A：osmium-tool CLI 快速裁剪（主入口）
 │   ├── pyosmium_filter.py    # 路线 B：pyosmium 自定义 Python 过滤
 │   └── overpass_filter.py    # 路线 C：Overpass API 按需下载
-├── converters/               # 格式无损互转
+├── converters/               # 格式无损互转与逆向合入
 │   ├── pbf_to_osm.py         # .osm.pbf -> .osm (XML)
-│   └── osm_to_pbf.py         # .osm (XML) -> .osm.pbf
+│   ├── osm_to_pbf.py         # .osm (XML) -> .osm.pbf
+│   └── merge_osm.py          # 将编辑后的 .osm 逆向合回全量底图（支持负ID避让 / 私有正ID映射）
 ├── presets/                  # 场景预设过滤表达式（可直接新增 .txt 扩展）
 │   ├── area.txt              # 用地覆盖面（natural/landuse/water/waterway）
 │   ├── forest.txt            # 森林、林地、灌木草地与林带覆盖
@@ -50,4 +51,10 @@ python converters/pbf_to_osm.py D:/JOSM-data/hainan_area.osm.pbf
 
 # 编辑后的 .osm 压回 .osm.pbf 存档
 python converters/osm_to_pbf.py D:/JOSM-data/hainan_area.osm
+
+# 逆向合回底图：继续在 JOSM 编辑上传（保留负 ID 与 action，自动避让负 ID 冲突）
+python converters/merge_osm.py D:/JOSM-data/hainan.osm.pbf D:/JOSM-data/hainan_area.osm -o D:/JOSM-data/hainan_merged.osm
+
+# 逆向合回底图：生成离线私有底图 PBF（所有负 ID 映射为 900 亿以上私有正 ID）
+python converters/merge_osm.py D:/JOSM-data/hainan.osm.pbf D:/JOSM-data/hainan_area.osm --id-mode private --tag-local-id -o D:/JOSM-data/hainan_private.osm.pbf
 ```
