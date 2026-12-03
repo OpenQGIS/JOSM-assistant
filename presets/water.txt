@@ -1,0 +1,4 @@
+# 水系（河流、水体面及水域关系）
+nw/waterway
+nw/natural=water
+r/natural=water

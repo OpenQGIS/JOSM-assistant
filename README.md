@@ -1,0 +1,50 @@
+# JOSM-assistant
+
+用于把大体积 OSM（`.osm` / `.osm.pbf`）按范围与要素预设裁剪成轻量数据的工具集。  
+默认直接输出 **`.osm`（OSM XML）**，完整保留 `id`、`version`、`timestamp`、标签与引用关系，JOSM **无需插件**即可打开、`Ctrl+S` 保存与上传变更集；显式指定 `-o xxx.osm.pbf` 时也支持输出 PBF。
+
+## 目录结构
+
+```text
+JOSM-assistant/
+├── filters/                  # 三条数据提取路线
+│   ├── josm_quick_filter.py  # 路线 A：osmium-tool CLI 快速裁剪（主入口）
+│   ├── pyosmium_filter.py    # 路线 B：pyosmium 自定义 Python 过滤
+│   └── overpass_filter.py    # 路线 C：Overpass API 按需下载
+├── converters/               # 格式无损互转
+│   ├── pbf_to_osm.py         # .osm.pbf -> .osm (XML)
+│   └── osm_to_pbf.py         # .osm (XML) -> .osm.pbf
+├── presets/                  # 场景预设过滤表达式（可直接新增 .txt 扩展）
+│   ├── area.txt              # 用地覆盖面（natural/landuse/water/waterway）
+│   ├── road.txt              # 路网与转向限制
+│   ├── building.txt          # 建筑轮廓与建筑点
+│   ├── water.txt             # 水系与水域关系
+│   ├── rail.txt              # 铁路与路线关系
+│   ├── poi.txt               # 节点 POI
+│   └── boundary.txt          # 行政边界
+└── josm_assistant/           # 公共基础模块（osmium 探测、格式判定与转换）
+```
+
+## 依赖
+
+- [osmium-tool](https://osmcode.org/osmium-tool/)（`filters/josm_quick_filter.py`、`converters/*` 及引用检查使用；Windows 下支持自动探测 `Miniforge3`/`Miniconda3` 或 `OSMIUM_BIN` 环境变量）
+- `pyosmium`（仅 `filters/pyosmium_filter.py` 需要）
+
+## 常用示例
+
+```bash
+# 查看所有内置预设
+python filters/josm_quick_filter.py --list-presets
+
+# 提取用地覆盖面（默认同目录输出 hainan_area.osm）
+python filters/josm_quick_filter.py D:/JOSM-data/hainan.osm --preset area
+
+# 多预设叠加 + 按 bbox 空间切片
+python filters/josm_quick_filter.py D:/JOSM-data/hainan.osm.pbf --preset area --preset road --bbox 110.3,19.9,110.4,20.0 -o D:/JOSM-data/haikou_edit.osm
+
+# 已有 .osm.pbf 直接转为 JOSM 免插件可读写的 .osm
+python converters/pbf_to_osm.py D:/JOSM-data/hainan_area.osm.pbf
+
+# 编辑后的 .osm 压回 .osm.pbf 存档
+python converters/osm_to_pbf.py D:/JOSM-data/hainan_area.osm
+```

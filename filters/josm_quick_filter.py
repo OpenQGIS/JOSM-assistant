@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把大体积 OSM PBF / OSM 简化成小体积 .osm（默认）或 .osm.pbf，供 JOSM 快速编辑并上传变更集。
+"""路线 A（主入口）：把大体积 OSM PBF / OSM 简化成 .osm（默认）或 .osm.pbf。
 
 默认输出原生 .osm (XML)，JOSM 无需任何插件即可直接打开、Ctrl+S 保存与上传变更集；
 若显式指定 -o xxx.osm.pbf，也可输出 PBF（但在 JOSM 中直接保存 PBF 需启用 pbf 插件）。
@@ -12,87 +12,25 @@
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-PRESETS = {
-    "road": ["nw/highway", "r/type=restriction"],
-    "building": ["a/building", "n/building"],
-    "water": ["nw/waterway", "nw/natural=water", "r/natural=water"],
-    "rail": ["nw/railway", "r/type=route"],
-    "poi": ["n/amenity", "n/shop", "n/office", "n/tourism"],
-    "boundary": ["r/boundary=administrative", "nw/boundary=administrative"],
-    "area": ["a/natural", "a/landuse", "a/water", "a/waterway"],
-}
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
-PBF_FORMAT = "pbf,pbf_compression=zlib,pbf_compression_level=9,pbf_dense_nodes=true"
-OSM_SUFFIXES = (".osm.pbf", ".osm.xml", ".pbf", ".osm", ".xml")
-
-
-def strip_osm_suffix(path):
-    """去掉常见 OSM 复合扩展名，返回基础文件名（不含目录）。"""
-    name = path.name
-    lower = name.lower()
-    for suffix in OSM_SUFFIXES:
-        if lower.endswith(suffix):
-            return name[:-len(suffix)]
-    return path.stem
-
-
-def output_format_for(target):
-    """根据输出路径后缀返回 osmium 格式参数，只允许 .osm 与 .pbf/.osm.pbf。"""
-    lower = target.name.lower()
-    if lower.endswith(".osm"):
-        return "osm"
-    if lower.endswith(".pbf"):
-        return PBF_FORMAT
-    raise ValueError("输出必须是 .osm 或 .osm.pbf，本工具不导出其他格式：" + target.name)
-
-
-def log(msg):
-    print(msg, flush=True)
-
-
-def run(cmd, dry_run=False):
-    log("+ " + " ".join(str(c) for c in cmd))
-    if dry_run:
-        return 0
-    proc = subprocess.run([str(c) for c in cmd], text=True, capture_output=True)
-    if proc.stdout.strip():
-        log(proc.stdout.rstrip())
-    if proc.stderr.strip():
-        print(proc.stderr.rstrip(), file=sys.stderr, flush=True)
-    return proc.returncode
-
-
-def find_osmium():
-    """探测 osmium 可执行文件：先查 PATH / OSMIUM_BIN，再查 Miniforge/conda 常见位置。"""
-    found = shutil.which("osmium")
-    if found:
-        return found
-
-    candidates = []
-    env_bin = os.environ.get("OSMIUM_BIN")
-    if env_bin:
-        candidates.append(Path(env_bin))
-    for key in ("CONDA_PREFIX", "MAMBA_ROOT_PREFIX", "CONDA_ROOT"):
-        root = os.environ.get(key)
-        if root:
-            candidates += [Path(root) / "Library" / "bin" / "osmium.exe",
-                           Path(root) / "bin" / "osmium"]
-    for root in (Path.home(), Path("D:/"), Path("C:/")):
-        for name in ("Miniforge3", "miniforge3", "Miniconda3", "miniconda3",
-                     "Anaconda3", "anaconda3"):
-            candidates.append(root / name / "Library" / "bin" / "osmium.exe")
-            candidates.append(root / name / "bin" / "osmium")
-
-    for candidate in candidates:
-        if candidate.is_file():
-            return str(candidate)
-    return None
+from josm_assistant.common import (
+    PBF_FORMAT,
+    find_osmium,
+    load_expr_file,
+    load_presets,
+    log,
+    output_format_for,
+    run_cmd,
+    strip_osm_suffix,
+)
 
 
 def parse_bbox(text):
@@ -107,16 +45,6 @@ def parse_bbox(text):
     if not (-180 <= left < right <= 180 and -90 <= bottom < top <= 90):
         raise argparse.ArgumentTypeError("--bbox 坐标范围不合法")
     return ",".join(parts)
-
-
-def load_expr_file(path):
-    result = []
-    with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.split("#", 1)[0].strip()
-            if line:
-                result.append(line)
-    return result
 
 
 def build_commands(args, source, target, out_format, workdir, osmium):
@@ -136,7 +64,7 @@ def build_commands(args, source, target, out_format, workdir, osmium):
         filter_input = sliced
 
     cmd = [osmium, "tags-filter", "-O", "-f", out_format, "-o", target, filter_input]
-    if args.expr_file:
+    if args.expr_file and not args.preset and not args.expr:
         cmd += ["-e", args.expr_file]
     else:
         cmd += args.exprs
@@ -182,16 +110,26 @@ def verify(target, osmium):
 
     log("")
     log("引用完整性检查：")
-    run([osmium, "check-refs", target])
+    run_cmd([osmium, "check-refs", target])
+
+
+def print_presets(presets):
+    log("可用预设（位于 presets/*.txt，可用 --preset 多次叠加）：")
+    for name in sorted(presets):
+        log("  %-10s -> %s" % (name, ", ".join(presets[name])))
 
 
 def main():
+    presets = load_presets()
     parser = argparse.ArgumentParser(
         description="简化 OSM PBF / OSM 供 JOSM 快速编辑上传；默认输出 .osm")
-    parser.add_argument("input", help="输入 .osm.pbf 或 .osm 文件")
+    parser.add_argument("input", nargs="?", help="输入 .osm.pbf 或 .osm 文件")
     parser.add_argument("-o", "--output",
                         help="输出 .osm（默认：<输入前缀>_<预设或filtered>.osm）或 .osm.pbf")
-    parser.add_argument("--preset", choices=sorted(PRESETS), help="内置要素预设")
+    parser.add_argument("--preset", action="append", default=[], choices=sorted(presets),
+                        help="内置要素预设，可重复叠加（如 --preset area --preset road）")
+    parser.add_argument("--list-presets", action="store_true",
+                        help="列出所有可用预设及其过滤表达式后退出")
     parser.add_argument("--expr", action="append", default=[],
                         help="osmium 过滤表达式，可重复；与 --preset 叠加")
     parser.add_argument("--expr-file", help="逐行存放过滤表达式的文件，# 开头为注释")
@@ -201,6 +139,12 @@ def main():
     parser.add_argument("--no-verify", action="store_true", help="跳过体检与引用检查")
     args = parser.parse_args()
 
+    if args.list_presets:
+        print_presets(presets)
+        return 0
+
+    if not args.input:
+        parser.error("需要输入文件 input（查看预设请用 --list-presets）")
     if args.bbox and args.polygon:
         parser.error("--bbox 与 --polygon 不能同时使用")
     if args.polygon and not Path(args.polygon).is_file():
@@ -208,12 +152,16 @@ def main():
     if args.expr_file and not Path(args.expr_file).is_file():
         parser.error("表达式文件不存在：" + args.expr_file)
 
-    exprs = list(PRESETS.get(args.preset, [])) + args.expr
+    exprs = []
+    for preset_name in args.preset:
+        exprs += presets[preset_name]
+    exprs += args.expr
     if args.expr_file:
         exprs += load_expr_file(args.expr_file)
     if not exprs:
         parser.error("至少需要 --preset、--expr 或 --expr-file 之一")
-    args.exprs = exprs
+    # 去重同时保持顺序
+    args.exprs = list(dict.fromkeys(exprs))
 
     source = Path(args.input)
     if not source.is_file():
@@ -222,7 +170,7 @@ def main():
     if args.output:
         target = Path(args.output)
     else:
-        suffix_tag = args.preset or "filtered"
+        suffix_tag = "_".join(args.preset) if args.preset else "filtered"
         target = source.with_name(f"{strip_osm_suffix(source)}_{suffix_tag}.osm")
 
     try:
@@ -243,7 +191,7 @@ def main():
         osmium = "osmium"  # dry-run 只打印命令，无须真实路径
 
     log("使用 osmium：" + osmium)
-    log("表达式：" + ", ".join(exprs))
+    log("表达式：" + ", ".join(args.exprs))
     if out_format == "osm":
         log("输出：%s（OSM XML，JOSM 免插件直接打开、Ctrl+S 保存与上传）" % target)
     else:
@@ -252,7 +200,7 @@ def main():
     workdir = tempfile.mkdtemp(prefix="josm-filter-") if (args.bbox or args.polygon) else str(target.parent)
     try:
         for cmd in build_commands(args, source, target, out_format, workdir, osmium):
-            rc = run(cmd, args.dry_run)
+            rc = run_cmd(cmd, args.dry_run)
             if rc != 0:
                 log("! 命令失败，退出码 %d" % rc)
                 return rc

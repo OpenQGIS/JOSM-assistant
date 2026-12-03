@@ -1,0 +1,3 @@
+# 建筑轮廓与建筑点
+a/building
+n/building

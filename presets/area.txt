@@ -1,0 +1,5 @@
+# 用地覆盖面（自然地物面、土地利用、水域面）
+a/natural
+a/landuse
+a/water
+a/waterway

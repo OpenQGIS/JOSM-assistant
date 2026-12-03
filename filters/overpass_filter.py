@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""技术路线 C：Overpass 按需下载，默认输出 .osm（也支持转成 .osm.pbf）。
+"""路线 C：Overpass 按需下载，默认输出 .osm（也支持转成 .osm.pbf）。
 
 适合只处理某个小范围、又不想在本地准备整省数据的场景。
 默认只生成 Overpass QL，加 --fetch 才会联网下载并保存。
@@ -9,13 +9,17 @@
 
 import argparse
 import subprocess
+import sys
 import tempfile
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from josm_quick_filter import find_osmium, output_format_for
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
+from josm_assistant.common import find_osmium, output_format_for
 
 DEFAULT_ENDPOINT = "https://overpass-api.de/api/interpreter"
 

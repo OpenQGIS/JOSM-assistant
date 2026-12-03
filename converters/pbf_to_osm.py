@@ -2,16 +2,19 @@
 """把 .osm.pbf 转成 JOSM 原生可读写上传的 .osm (XML)，无需安装 JOSM 的 pbf 插件。
 
 用法：
-    python pbf_to_osm.py D:/JOSM-data/hainan_area.osm.pbf
-    python pbf_to_osm.py D:/JOSM-data/hainan_area.osm.pbf -o D:/JOSM-data/hainan_area.osm
+    python converters/pbf_to_osm.py D:/JOSM-data/hainan_area.osm.pbf
+    python converters/pbf_to_osm.py D:/JOSM-data/hainan_area.osm.pbf -o D:/JOSM-data/hainan_area.osm
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from josm_quick_filter import strip_osm_suffix
-from osm_to_pbf import convert_osm, is_xml_header, log
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from josm_assistant.common import convert_osm, is_xml_header, log, strip_osm_suffix
 
 
 def main():

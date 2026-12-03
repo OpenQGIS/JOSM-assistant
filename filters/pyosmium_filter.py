@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""技术路线 B：纯 Python 调用 pyosmium 自定义过滤，默认输出 .osm（也支持 .osm.pbf）。
+"""路线 B：纯 Python 调用 pyosmium 自定义过滤，默认输出 .osm（也支持 .osm.pbf）。
 
 相比 osmium 命令行的标签表达式，这里可以写自定义逻辑（例如要求同时满足
 多个 key、按几何形状判断面、按成员类型取舍），并且完整保留标签与元数据。
@@ -12,12 +12,17 @@
 
 import argparse
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import osmium
 
-from josm_quick_filter import find_osmium, output_format_for, strip_osm_suffix
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from josm_assistant.common import find_osmium, output_format_for, strip_osm_suffix
 
 
 def tags_of(obj):
