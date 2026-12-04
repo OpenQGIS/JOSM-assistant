@@ -43,8 +43,14 @@ python filters/josm_quick_filter.py --list-presets
 # 提取用地覆盖面（默认同目录输出 hainan_area.osm）
 python filters/josm_quick_filter.py D:/JOSM-data/hainan.osm --preset area
 
-# 多预设叠加 + 按 bbox 空间切片
+# 多预设叠加 + 按 bbox 空间切片（本地 Geofabrik PBF 路线）
 python filters/josm_quick_filter.py D:/JOSM-data/hainan.osm.pbf --preset area --preset road --bbox 110.3,19.9,110.4,20.0 -o D:/JOSM-data/haikou_edit.osm
+
+# 在线 Overpass 按预设拉取最新数据（单块片区，out meta 完整元数据，无孤立空点）
+python filters/overpass_filter.py --bbox 109.4575,18.3076,109.7260,18.6664 --preset area --fetch -o D:/JOSM-data/hainan_area_fresh.osm
+
+# 在线 Overpass 网格分块拉取 + 断点续传 + 本地 osmium merge 去重合并（适合整省专题数据）
+python filters/overpass_filter.py --bbox 108.6,18.1,111.1,20.2 --preset area --grid 3x3 --fetch -o D:/JOSM-data/hainan_area_latest.osm
 
 # 已有 .osm.pbf 直接转为 JOSM 免插件可读写的 .osm
 python converters/pbf_to_osm.py D:/JOSM-data/hainan_area.osm.pbf

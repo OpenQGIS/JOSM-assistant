@@ -11,8 +11,11 @@
 """
 
 import argparse
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -26,6 +29,7 @@ from josm_assistant.common import (
     ensure_distinct_paths,
     find_osmium,
     output_format_for,
+    report_osm_health,
     strip_osm_suffix,
     warn_josm_pending_actions,
 )
@@ -33,6 +37,19 @@ from josm_assistant.common import (
 
 def tags_of(obj):
     return {tag.k: tag.v for tag in obj.tags}
+
+
+def parse_key_rules(raw_keys):
+    """解析 --key 规则：支持 key、key=val、key=v1,v2。"""
+    rules = []
+    for item in raw_keys:
+        if "=" in item:
+            k, raw_v = item.split("=", 1)
+            vals = {v.strip() for v in raw_v.split(",") if v.strip()}
+            rules.append((k.strip(), vals))
+        else:
+            rules.append((item.strip(), None))
+    return rules
 
 
 def is_area_way(way):
@@ -45,23 +62,35 @@ def is_area_relation(rel):
 
 
 class CollectMatches(osmium.SimpleHandler):
-    """第 1 遍：找出命中的对象和直接引用的成员（含嵌套子 relation）。"""
+    """第 1 遍：找出命中的对象和直接引用的成员（含嵌套子 relation），不收录孤立无标签空点。"""
 
-    def __init__(self, keys, include_lines):
+    def __init__(self, key_rules, include_lines, include_nodes=False):
         super().__init__()
-        self.keys = keys
+        self.key_rules = key_rules
         self.include_lines = include_lines
+        self.include_nodes = include_nodes
         self.ways = set()
         self.relations = set()
         self.nodes = set()
         self.ref_ways = set()
         self.ref_relations = set()
+        self.matched_node_count = 0
         self.matched_way_count = 0
         self.matched_rel_count = 0
 
     def _hit(self, obj):
         tags = tags_of(obj)
-        return any(key in tags for key in self.keys)
+        if not tags:
+            return False
+        for key, vals in self.key_rules:
+            if key in tags and (vals is None or tags[key] in vals):
+                return True
+        return False
+
+    def node(self, node):
+        if self.include_nodes and self._hit(node):
+            self.nodes.add(node.id)
+            self.matched_node_count += 1
 
     def way(self, way):
         if self._hit(way) and (self.include_lines or is_area_way(way)):
@@ -145,6 +174,19 @@ class WriteSelection(osmium.SimpleHandler):
             self.written[2] += 1
 
 
+def _prepare_ascii_path(path, tmpdir, name):
+    """Windows 下 libosmium/pyosmium 无法直接打开含中文路径，借助 ASCII 临时硬链接/副本绕过。"""
+    if os.name != "nt" or str(path).isascii():
+        return path
+    suffix = ".osm.pbf" if path.name.lower().endswith(".pbf") else ".osm"
+    alias = Path(tmpdir) / f"{name}{suffix}"
+    try:
+        os.link(path, alias)
+    except OSError:
+        shutil.copy2(path, alias)
+    return alias
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="pyosmium 自定义过滤：面数据筛选，默认输出 .osm（也支持 .osm.pbf）")
@@ -152,13 +194,16 @@ def main():
     parser.add_argument("-o", "--output",
                         help="输出 .osm（默认：<输入前缀>_filtered.osm）或 .osm.pbf")
     parser.add_argument("--key", action="append", default=[],
-                        help="要提取的标签 key，可重复；默认 natural/landuse/water/waterway")
+                        help="要提取的标签规则（支持 key、key=val、key=v1,v2），可重复；默认 natural/landuse/water/waterway")
     parser.add_argument("--include-lines", action="store_true",
                         help="同时提取线状要素（河流等），默认只提取面")
-    parser.add_argument("--no-verify", action="store_true", help="跳过引用完整性检查")
+    parser.add_argument("--include-nodes", action="store_true",
+                        help="同时提取命中标签的独立节点（POI），仍自动排除孤立无标签空点")
+    parser.add_argument("--no-verify", action="store_true", help="跳过健康检查与引用完整性检查")
     args = parser.parse_args()
 
     keys = args.key or ["natural", "landuse", "water", "waterway"]
+    key_rules = parse_key_rules(keys)
     source = Path(args.input)
     if not source.is_file():
         parser.error("输入文件不存在：" + str(source))
@@ -175,34 +220,51 @@ def main():
 
     started = time.time()
     print("路线：pyosmium 自定义过滤（三遍扫描）")
-    print("标签 key：%s" % ", ".join(keys))
-    print("几何范围：%s" % ("面 + 线" if args.include_lines else "仅面"))
+    print("标签规则：%s" % ", ".join(keys))
+    scope = "面 + 线" if args.include_lines else "仅面"
+    if args.include_nodes:
+        scope += " + 有标签节点"
+    print("几何范围：%s" % scope)
 
     bits = osmium.osm.osm_entity_bits
 
-    print("第 1/3 遍：定位命中对象 ...", flush=True)
-    collector = CollectMatches(keys, args.include_lines)
-    osmium.apply(osmium.io.Reader(str(source), types=bits.WAY | bits.RELATION), collector)
-    print("  命中 way %d，relation %d" % (collector.matched_way_count, collector.matched_rel_count))
+    need_ascii_tmp = os.name == "nt" and (not str(source).isascii() or not str(target).isascii())
+    tmpdir = tempfile.mkdtemp(prefix="pyosmium-") if need_ascii_tmp else None
+    try:
+        read_path = _prepare_ascii_path(source, tmpdir, "in") if tmpdir else source
+        write_path = (Path(tmpdir) / ("out.osm" if out_format == "osm" else "out.osm.pbf")) if (tmpdir and not str(target).isascii()) else target
 
-    pending_rels = collector.ref_relations - collector.relations
-    while pending_rels:
-        collector.relations |= pending_rels
-        sub = CollectSubRelations(pending_rels)
-        osmium.apply(osmium.io.Reader(str(source), types=bits.RELATION), sub)
-        collector.nodes |= sub.nodes
-        collector.ref_ways |= sub.ways
-        pending_rels = sub.sub_relations - collector.relations
+        print("第 1/3 遍：定位命中对象 ...", flush=True)
+        collector = CollectMatches(key_rules, args.include_lines, include_nodes=args.include_nodes)
+        scan_types = bits.WAY | bits.RELATION | (bits.NODE if args.include_nodes else bits.NOTHING)
+        osmium.apply(osmium.io.Reader(str(read_path), types=scan_types), collector)
+        print("  命中 node %d / way %d / relation %d" % (
+            collector.matched_node_count, collector.matched_way_count, collector.matched_rel_count))
 
-    print("第 2/3 遍：补全被引用 way 的节点 ...", flush=True)
-    way_nodes = CollectWayNodes(collector.ways | collector.ref_ways)
-    osmium.apply(osmium.io.Reader(str(source), types=bits.WAY), way_nodes)
+        pending_rels = collector.ref_relations - collector.relations
+        while pending_rels:
+            collector.relations |= pending_rels
+            sub = CollectSubRelations(pending_rels)
+            osmium.apply(osmium.io.Reader(str(read_path), types=bits.RELATION), sub)
+            collector.nodes |= sub.nodes
+            collector.ref_ways |= sub.ways
+            pending_rels = sub.sub_relations - collector.relations
 
-    print("第 3/3 遍：写出 %s ..." % ("OSM XML" if out_format == "osm" else "PBF"), flush=True)
-    out_file = osmium.io.File(str(target), out_format)
-    with osmium.SimpleWriter(out_file, overwrite=True) as writer:
-        selection = WriteSelection(writer, collector, way_nodes.nodes)
-        osmium.apply(osmium.io.Reader(str(source)), selection)
+        print("第 2/3 遍：补全被引用 way 的节点 ...", flush=True)
+        way_nodes = CollectWayNodes(collector.ways | collector.ref_ways)
+        osmium.apply(osmium.io.Reader(str(read_path), types=bits.WAY), way_nodes)
+
+        print("第 3/3 遍：写出 %s ..." % ("OSM XML" if out_format == "osm" else "PBF"), flush=True)
+        out_file = osmium.io.File(str(write_path), out_format)
+        with osmium.SimpleWriter(out_file, overwrite=True) as writer:
+            selection = WriteSelection(writer, collector, way_nodes.nodes)
+            osmium.apply(osmium.io.Reader(str(read_path)), selection)
+
+        if write_path != target:
+            shutil.move(str(write_path), str(target))
+    finally:
+        if tmpdir:
+            shutil.rmtree(tmpdir, ignore_errors=True)
 
     size = target.stat().st_size / 1024 / 1024
     print("完成：%s，%.2f MB，节点 %d / way %d / 关系 %d，耗时 %.1f 秒" % (
@@ -210,6 +272,9 @@ def main():
         time.time() - started))
 
     if not args.no_verify:
+        if out_format == "osm":
+            print("输出体检：")
+            report_osm_health(target)
         osmium_bin = find_osmium()
         if osmium_bin:
             print("引用完整性检查（含 relation 成员）：")

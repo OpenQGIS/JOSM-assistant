@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
+from collections import Counter
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -165,6 +167,111 @@ def warn_josm_pending_actions(source):
         log("! 警告：输入 XML 含 JOSM 未上传的本地修改标记（action=modify/delete）。")
         log("  osmium / pyosmium 不会保留该属性，原有正 ID 要素的待上传状态会丢失；")
         log("  请先在 JOSM 上传源文件中的修改，再对输出文件继续编辑。")
+
+
+def inspect_osm_health(path):
+    """流式体检 OSM XML：统计孤立无标签空点/空线、缺失版本元数据及缺失引用。"""
+    path = Path(path)
+    if not path.is_file() or not is_xml_header(path):
+        return None
+
+    node_meta = {}      # id -> (has_tags, user, changeset, action)
+    way_meta = {}       # id -> (has_tags, action)
+    way_ref_nodes = set()
+    rel_ref_nodes = set()
+    rel_ref_ways = set()
+    rel_ref_rels = set()
+    rel_ids = set()
+    missing_version = 0
+
+    for _, elem in ET.iterparse(str(path), events=("end",)):
+        tag = elem.tag
+        if tag == "node":
+            nid = int(elem.attrib["id"])
+            action = elem.attrib.get("action")
+            if nid > 0 and "version" not in elem.attrib:
+                missing_version += 1
+            has_tags = elem.find("tag") is not None
+            node_meta[nid] = (
+                has_tags,
+                elem.attrib.get("user", ""),
+                elem.attrib.get("changeset", ""),
+                action,
+            )
+            elem.clear()
+        elif tag == "way":
+            wid = int(elem.attrib["id"])
+            action = elem.attrib.get("action")
+            if wid > 0 and "version" not in elem.attrib:
+                missing_version += 1
+            has_tags = elem.find("tag") is not None
+            way_meta[wid] = (has_tags, action)
+            for nd in elem.findall("nd"):
+                way_ref_nodes.add(int(nd.attrib["ref"]))
+            elem.clear()
+        elif tag == "relation":
+            rid = int(elem.attrib["id"])
+            if rid > 0 and "version" not in elem.attrib:
+                missing_version += 1
+            rel_ids.add(rid)
+            for m in elem.findall("member"):
+                mtype = m.attrib.get("type")
+                mref = int(m.attrib["ref"])
+                if mtype == "node":
+                    rel_ref_nodes.add(mref)
+                elif mtype == "way":
+                    rel_ref_ways.add(mref)
+                elif mtype == "relation":
+                    rel_ref_rels.add(mref)
+            elem.clear()
+
+    referenced_nodes = way_ref_nodes | rel_ref_nodes
+    orphan_untagged_nodes = 0
+    orphan_sources = Counter()
+    for nid, (has_tags, user, changeset, action) in node_meta.items():
+        if action == "delete":
+            continue
+        if not has_tags and nid not in referenced_nodes:
+            orphan_untagged_nodes += 1
+            orphan_sources[(user or "<unknown>", changeset or "<none>")] += 1
+
+    orphan_untagged_ways = sum(
+        1 for wid, (has_tags, action) in way_meta.items()
+        if action != "delete" and not has_tags and wid not in rel_ref_ways
+    )
+
+    return {
+        "nodes": len(node_meta),
+        "ways": len(way_meta),
+        "relations": len(rel_ids),
+        "orphan_untagged_nodes": orphan_untagged_nodes,
+        "orphan_sources": orphan_sources.most_common(5),
+        "orphan_untagged_ways": orphan_untagged_ways,
+        "missing_version": missing_version,
+        "missing_way_nodes": len(way_ref_nodes - node_meta.keys()),
+        "missing_rel_nodes": len(rel_ref_nodes - node_meta.keys()),
+        "missing_rel_ways": len(rel_ref_ways - way_meta.keys()),
+        "missing_rel_rels": len(rel_ref_rels - rel_ids),
+    }
+
+
+def report_osm_health(path, log_fn=log):
+    """打印 OSM XML 空点与元数据健康报告，返回统计字典（非 XML 返回 None）。"""
+    stats = inspect_osm_health(path)
+    if stats is None:
+        return None
+    log_fn("  孤立无标签空点: %d" % stats["orphan_untagged_nodes"])
+    if stats["orphan_untagged_nodes"] > 0:
+        top = ", ".join(
+            f"{user}/cs={cs}({cnt})" for (user, cs), cnt in stats["orphan_sources"]
+        )
+        log_fn("  ! 发现孤立空点来源 Top5: " + top)
+        log_fn("    JOSM 检索空点表达式: type:node untagged ways:0 relations:0")
+    if stats["orphan_untagged_ways"] > 0:
+        log_fn("  ! 孤立无标签空线: %d" % stats["orphan_untagged_ways"])
+    if stats["missing_version"] > 0:
+        log_fn("  ! 有 %d 个正 ID 对象缺少 version 元数据，无法直接上传到 OSM" % stats["missing_version"])
+    return stats
 
 
 def run_cmd(cmd, dry_run=False, capture=True):

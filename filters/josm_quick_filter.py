@@ -29,6 +29,7 @@ from josm_assistant.common import (
     load_presets,
     log,
     output_format_for,
+    report_osm_health,
     run_cmd,
     strip_osm_suffix,
     warn_josm_pending_actions,
@@ -109,6 +110,8 @@ def verify(target, osmium):
         log("  版本元数据  : 完整（可上传）")
     else:
         log("  ! 版本元数据缺失或只覆盖部分对象，请勿直接上传")
+
+    report_osm_health(target, log_fn=log)
 
     log("")
     log("引用完整性检查（含 relation 成员）：")
