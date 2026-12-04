@@ -5,10 +5,15 @@
 ## [2026-12-04]
 
 ### 新增
-- **OSM XML 健康体检**（`josm_assistant/common.py`、`josm_assistant/__init__.py`）：新增 `inspect_osm_health()` 与 `report_osm_health()` 流式检查能力，自动统计孤立无标签空点（及来源 Top5）、孤立无标签空线、缺失 `version` 元数据及引用完整性，并接入三条过滤路线（`josm_quick_filter.py`、`pyosmium_filter.py`、`overpass_filter.py`）的输出校验环节。
-- **Overpass 预设复用与网格分块拉取**（`filters/overpass_filter.py`）：
+- **OSM XML 健康体检与版本去重**（`josm_assistant/common.py`、`josm_assistant/__init__.py`）：
+  - 新增 `inspect_osm_health()` 与 `report_osm_health()` 流式检查能力，自动统计孤立无标签空点（及来源 Top5）、孤立无标签空线、重复 `(type, id)` 记录、缺失 `version` 元数据及引用完整性，并接入三条过滤路线（`josm_quick_filter.py`、`pyosmium_filter.py`、`overpass_filter.py`）的输出校验环节。
+  - 新增 `dedupe_osm_xml_versions()`：若分块合并期间因并发编辑导致同 `(type, id)` 出现多版本记录，自动保留最高 `version` 原地去重。
+- **Overpass 预设复用、网格分块拉取与传输优化**（`filters/overpass_filter.py`）：
   - 支持 `--preset` 直接复用 `presets/*.txt` 要素预设及 `--list-presets` 查看预设；`--key` 支持 `key=val`、`key=v1,v2` 精确值匹配。
   - 新增 `--grid COLS×ROWS` 网格分块拉取、分块缓存目录（`--cache-dir` / `--keep-cache`）、中断后自动断点续传、礼貌间隔（`--delay`）、429/5xx/超时自动指数退避重试（`--retries`）以及本地 `osmium merge` 去重合并。
+  - 启用 `Accept-Encoding: gzip` 压缩传输与 64 KB 流式分块读取，实时输出已接收大小、压缩比与耗时（大块下载提速约 6 倍）。
+  - 内置多 Overpass 公共镜像列表（`overpass-api.de`、`overpass.private.coffee`、`maps.mail.ru`），默认在遇 429/5xx/超时重试时自动轮换故障转移。
+  - 新增 `--clip` 选项：合并后按目标 `--bbox` 用 `osmium extract -s smart` 裁掉跨海/外省超大 relation 拖入的多余成员，显著减小输出体积。
   - 查询语句升级为 `(._;>;); out meta;`，按标准 type+ID 升序一次性去重输出完整元数据，避免拉取孤立空点或上传时误删服务器标签。
 - **pyosmium 过滤增强**（`filters/pyosmium_filter.py`）：
   - `--key` 支持 `key=val`、`key=v1,v2` 规则解析。
@@ -16,9 +21,12 @@
 
 ### 修复
 - **Windows 非 ASCII 路径兼容**（`filters/pyosmium_filter.py`）：在 Windows 下遇到含中文或非 ASCII 路径时，通过临时 ASCII 硬链接/副本绕过 libosmium/pyosmium 打开路径失败的问题。
+- **日志输出顺序乱序**（`filters/overpass_filter.py`、`filters/pyosmium_filter.py`）：统一改用带 `flush=True` 的 `common.log()`，修复 `osmium check-refs` 子进程输出抢在标题行之前打印的问题。
+- **Overpass 上传元数据缺失与乱序**（`filters/overpass_filter.py`）：将原 `out body; >; out body qt;` 修复为 `(._;>;); out meta;`，补齐 JOSM 上传所需的 `version` 等元数据并恢复按 ID 升序输出。
 
-### 文档
-- **README.md**：补充 Overpass 单块片区按预设拉取与网格分块拉取合并的常用示例。
+### 文档与日志
+- **logs/**：归档海南全省 `3x3` 分块实测日志与优化记录（`logs/2026-12-04_hainan_area_overpass_3x3.md`）。
+- **README.md**：补充 `logs/` 目录说明、Overpass 单块片区按预设拉取与网格分块（含 `--clip`、gzip、多镜像故障转移）的常用示例。
 
 ---
 

@@ -26,7 +26,9 @@ JOSM-assistant/
 │   ├── rail.txt              # 铁路与路线关系
 │   ├── poi.txt               # 节点 POI
 │   └── boundary.txt          # 行政边界
-└── josm_assistant/           # 公共基础模块（osmium 探测、格式判定与转换）
+├── josm_assistant/           # 公共基础模块（osmium 探测、格式判定、健康体检与版本去重）
+├── logs/                     # 实测运行日志与性能分析归档
+└── CHANGELOG.md              # 版本变更记录
 ```
 
 ## 依赖
@@ -49,8 +51,8 @@ python filters/josm_quick_filter.py D:/JOSM-data/hainan.osm.pbf --preset area --
 # 在线 Overpass 按预设拉取最新数据（单块片区，out meta 完整元数据，无孤立空点）
 python filters/overpass_filter.py --bbox 109.4575,18.3076,109.7260,18.6664 --preset area --fetch -o D:/JOSM-data/hainan_area_fresh.osm
 
-# 在线 Overpass 网格分块拉取 + 断点续传 + 本地 osmium merge 去重合并（适合整省专题数据）
-python filters/overpass_filter.py --bbox 108.6,18.1,111.1,20.2 --preset area --grid 3x3 --fetch -o D:/JOSM-data/hainan_area_latest.osm
+# 在线 Overpass 网格分块拉取 + gzip 流式传输 + 多镜像自动切换 + 断点续传 + 本地 osmium merge 去重合并（加 --clip 可裁掉外省超大 relation 多余成员）
+python filters/overpass_filter.py --bbox 108.6,18.1,111.1,20.2 --preset area --grid 3x3 --clip --fetch -o D:/JOSM-data/hainan_area_latest.osm
 
 # 已有 .osm.pbf 直接转为 JOSM 免插件可读写的 .osm
 python converters/pbf_to_osm.py D:/JOSM-data/hainan_area.osm.pbf
