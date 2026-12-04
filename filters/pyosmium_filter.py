@@ -28,6 +28,7 @@ if str(ROOT_DIR) not in sys.path:
 from josm_assistant.common import (
     ensure_distinct_paths,
     find_osmium,
+    log,
     output_format_for,
     report_osm_health,
     strip_osm_suffix,
@@ -273,17 +274,17 @@ def main():
 
     if not args.no_verify:
         if out_format == "osm":
-            print("输出体检：")
-            report_osm_health(target)
+            log("输出体检：")
+            report_osm_health(target, log_fn=log)
         osmium_bin = find_osmium()
         if osmium_bin:
-            print("引用完整性检查（含 relation 成员）：")
+            log("引用完整性检查（含 relation 成员）：")
             rc = subprocess.run([osmium_bin, "check-refs", "-r", str(target)]).returncode
             if rc != 0:
-                print("! check-refs -r 失败，退出码 %d" % rc)
+                log("! check-refs -r 失败，退出码 %d" % rc)
                 return rc
         else:
-            print("未找到 osmium 命令行，跳过 check-refs")
+            log("未找到 osmium 命令行，跳过 check-refs")
     return 0
 
 

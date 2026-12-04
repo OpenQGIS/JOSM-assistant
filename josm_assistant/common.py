@@ -183,11 +183,14 @@ def inspect_osm_health(path):
     rel_ref_rels = set()
     rel_ids = set()
     missing_version = 0
+    duplicate_ids = 0
 
     for _, elem in ET.iterparse(str(path), events=("end",)):
         tag = elem.tag
         if tag == "node":
             nid = int(elem.attrib["id"])
+            if nid in node_meta:
+                duplicate_ids += 1
             action = elem.attrib.get("action")
             if nid > 0 and "version" not in elem.attrib:
                 missing_version += 1
@@ -201,6 +204,8 @@ def inspect_osm_health(path):
             elem.clear()
         elif tag == "way":
             wid = int(elem.attrib["id"])
+            if wid in way_meta:
+                duplicate_ids += 1
             action = elem.attrib.get("action")
             if wid > 0 and "version" not in elem.attrib:
                 missing_version += 1
@@ -211,6 +216,8 @@ def inspect_osm_health(path):
             elem.clear()
         elif tag == "relation":
             rid = int(elem.attrib["id"])
+            if rid in rel_ids:
+                duplicate_ids += 1
             if rid > 0 and "version" not in elem.attrib:
                 missing_version += 1
             rel_ids.add(rid)
@@ -248,11 +255,60 @@ def inspect_osm_health(path):
         "orphan_sources": orphan_sources.most_common(5),
         "orphan_untagged_ways": orphan_untagged_ways,
         "missing_version": missing_version,
+        "duplicate_ids": duplicate_ids,
         "missing_way_nodes": len(way_ref_nodes - node_meta.keys()),
         "missing_rel_nodes": len(rel_ref_nodes - node_meta.keys()),
         "missing_rel_ways": len(rel_ref_ways - way_meta.keys()),
         "missing_rel_rels": len(rel_ref_rels - rel_ids),
     }
+
+
+def dedupe_osm_xml_versions(path):
+    """若合并后的 OSM XML 存在同 (type, id) 多版本记录，仅保留最高 version 原地重写，返回移除条数。"""
+    path = Path(path)
+    best_ver = {}
+    removed = 0
+    for _, elem in ET.iterparse(str(path), events=("end",)):
+        tag = elem.tag
+        if tag in ("node", "way", "relation"):
+            key = (tag, int(elem.attrib["id"]))
+            try:
+                ver = int(elem.attrib.get("version", "0"))
+            except ValueError:
+                ver = 0
+            if key in best_ver:
+                removed += 1
+                if ver > best_ver[key]:
+                    best_ver[key] = ver
+            else:
+                best_ver[key] = ver
+            elem.clear()
+    if removed == 0:
+        return 0
+
+    emitted = set()
+    tmp = path.with_suffix(path.suffix + ".dedupe.tmp")
+    with open(tmp, "w", encoding="utf-8") as out:
+        out.write("<?xml version='1.0' encoding='UTF-8'?>\n")
+        out.write('<osm version="0.6" generator="JOSM-assistant/dedupe">\n')
+        for _, elem in ET.iterparse(str(path), events=("end",)):
+            tag = elem.tag
+            if tag == "bounds":
+                out.write("  " + ET.tostring(elem, encoding="unicode").strip() + "\n")
+                elem.clear()
+            elif tag in ("node", "way", "relation"):
+                key = (tag, int(elem.attrib["id"]))
+                try:
+                    ver = int(elem.attrib.get("version", "0"))
+                except ValueError:
+                    ver = 0
+                if ver == best_ver[key] and key not in emitted:
+                    emitted.add(key)
+                    out.write("  " + ET.tostring(elem, encoding="unicode").strip() + "\n")
+                elem.clear()
+        out.write("</osm>\n")
+    tmp.replace(path)
+    return removed
 
 
 def report_osm_health(path, log_fn=log):
@@ -269,6 +325,8 @@ def report_osm_health(path, log_fn=log):
         log_fn("    JOSM 检索空点表达式: type:node untagged ways:0 relations:0")
     if stats["orphan_untagged_ways"] > 0:
         log_fn("  ! 孤立无标签空线: %d" % stats["orphan_untagged_ways"])
+    if stats["duplicate_ids"] > 0:
+        log_fn("  ! 发现 %d 条重复 (type, id) 记录（可能由跨块并发编辑导致）" % stats["duplicate_ids"])
     if stats["missing_version"] > 0:
         log_fn("  ! 有 %d 个正 ID 对象缺少 version 元数据，无法直接上传到 OSM" % stats["missing_version"])
     return stats

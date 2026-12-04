@@ -11,6 +11,7 @@
 """
 
 import argparse
+import gzip
 import re
 import shutil
 import ssl
@@ -28,14 +29,21 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from josm_assistant.common import (
+    dedupe_osm_xml_versions,
     find_osmium,
     load_presets,
+    log,
     output_format_for,
     report_osm_health,
     strip_osm_suffix,
 )
 
-DEFAULT_ENDPOINT = "https://overpass-api.de/api/interpreter"
+DEFAULT_ENDPOINTS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+)
+DEFAULT_ENDPOINT = DEFAULT_ENDPOINTS[0]
 REMARK_RE = re.compile(r"<remark>(.*?)</remark>", re.IGNORECASE | re.DOTALL)
 RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504}
 
@@ -140,19 +148,45 @@ def split_bbox(bbox, cols, rows):
     return tiles
 
 
-def fetch_overpass(endpoint, query, timeout, retries=3):
-    """请求 Overpass 并做 XML 校验，遇 429/5xx/超时/remark 报错自动退避重试。"""
+def fetch_overpass(endpoints, query, timeout, retries=3):
+    """请求 Overpass（gzip 流式传输 + 实时进度），遇 429/5xx/超时/remark 自动退避并轮换镜像重试。"""
+    if isinstance(endpoints, str):
+        endpoints = (endpoints,)
     data = urllib.parse.urlencode({"data": query}).encode("utf-8")
     last_err = None
     for attempt in range(1, retries + 2):
+        endpoint = endpoints[(attempt - 1) % len(endpoints)]
+        if attempt > 1 and len(endpoints) > 1:
+            log(f"    切换镜像：{endpoint}")
         req = urllib.request.Request(
             endpoint,
             data=data,
-            headers={"User-Agent": "josm-quick-filter/1.1"},
+            headers={
+                "User-Agent": "josm-quick-filter/1.3",
+                "Accept-Encoding": "gzip",
+            },
         )
+        t0 = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=timeout + 30) as resp:
-                payload = resp.read()
+                chunks = []
+                received = 0
+                next_report = 1024 * 1024
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    received += len(chunk)
+                    if received >= next_report:
+                        log(f"    传输中：已接收 {received / 1024 / 1024:.1f} MB ({time.monotonic() - t0:.1f}s)")
+                        next_report += 1024 * 1024
+                raw = b"".join(chunks)
+                is_gz = resp.headers.get("Content-Encoding", "").lower() == "gzip" or raw[:2] == b"\x1f\x8b"
+                payload = gzip.decompress(raw) if is_gz else raw
+                elapsed = time.monotonic() - t0
+                if is_gz and received > 0:
+                    log(f"    传输完成：压缩 {received / 1024 / 1024:.2f} MB → XML {len(payload) / 1024 / 1024:.2f} MB（{elapsed:.1f}s）")
             if not payload.strip():
                 last_err = "服务返回空数据"
             else:
@@ -176,7 +210,7 @@ def fetch_overpass(endpoint, query, timeout, retries=3):
 
         if attempt <= retries:
             wait_sec = min(5 * (2 ** (attempt - 1)), 30)
-            print(f"  ! 第 {attempt} 次请求失败（{last_err}），{wait_sec} 秒后重试 ...", flush=True)
+            log(f"  ! 第 {attempt} 次请求失败（{last_err}），{wait_sec} 秒后重试 ...")
             time.sleep(wait_sec)
     raise RuntimeError(f"连续 {retries + 1} 次请求失败：{last_err}")
 
@@ -207,8 +241,11 @@ def main():
                         help="分块请求之间的礼貌等待秒数（默认 3.0，避免触发 Overpass 限流）")
     parser.add_argument("--retries", type=int, default=3,
                         help="单次/单块遇 429/502/504/超时时的重试次数（默认 3）")
+    parser.add_argument("--clip", action="store_true",
+                        help="合并后按 --bbox 用 osmium extract -s smart 裁剪外省超大 relation 多余成员，显著减小体积")
     parser.add_argument("--timeout", type=int, default=180, help="Overpass 超时秒数")
-    parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="Overpass 服务地址")
+    parser.add_argument("--endpoint", default=None,
+                        help="指定单个 Overpass 服务地址；默认自动在多镜像间故障转移")
     parser.add_argument("--fetch", action="store_true", help="联网下载并保存；默认只打印查询")
     parser.add_argument("--no-verify", action="store_true", help="跳过健康检查与 check-refs -r 校验")
     args = parser.parse_args()
@@ -272,17 +309,18 @@ def main():
         parser.error(str(exc))
 
     osmium = find_osmium()
-    if (out_format != "osm" or is_chunked) and osmium is None:
-        parser.error("找不到 osmium，无法完成分块合并或 PBF 转换")
+    if (out_format != "osm" or is_chunked or args.clip) and osmium is None:
+        parser.error("找不到 osmium，无法完成分块合并、裁剪或 PBF 转换")
 
+    endpoints = (args.endpoint,) if args.endpoint else DEFAULT_ENDPOINTS
     target.parent.mkdir(parents=True, exist_ok=True)
 
     if not is_chunked:
-        print("向 %s 请求数据 ..." % args.endpoint, flush=True)
+        log("向 %s 请求数据 ..." % endpoints[0])
         try:
-            payload = fetch_overpass(args.endpoint, query, args.timeout, retries=args.retries)
+            payload = fetch_overpass(endpoints, query, args.timeout, retries=args.retries)
         except RuntimeError as exc:
-            print("! " + str(exc))
+            log("! " + str(exc))
             return 1
 
         if out_format == "osm":
@@ -292,7 +330,7 @@ def main():
                 xml_path = Path(tmp) / "overpass.osm"
                 xml_path.write_bytes(payload)
                 cmd = [osmium, "cat", "-O", "-f", out_format, "-o", str(target), str(xml_path)]
-                print("+ " + " ".join(cmd))
+                log("+ " + " ".join(cmd))
                 rc = subprocess.run(cmd).returncode
                 if rc != 0:
                     return rc
@@ -304,60 +342,78 @@ def main():
         tiles = split_bbox(bbox, cols, rows)
         tile_paths = []
         total = len(tiles)
-        print("分块缓存目录：%s（如中途失败，重跑同命令自动断点续传）" % cache_dir, flush=True)
+        log("分块缓存目录：%s（如中途失败，重跑同命令自动断点续传）" % cache_dir)
 
         for idx, (r, c, sub_bbox) in enumerate(tiles, 1):
             tile_path = cache_dir / f"tile_{r}_{c}.osm"
             tile_paths.append(tile_path)
             if tile_path.is_file() and tile_path.stat().st_size > 0:
                 if validate_overpass_xml(tile_path.read_bytes()) is None:
-                    print("[%d/%d] 复用已有缓存：%s (%.2f MB)" % (
-                        idx, total, tile_path.name, tile_path.stat().st_size / 1024 / 1024), flush=True)
+                    log("[%d/%d] 复用已有缓存：%s (%.2f MB)" % (
+                        idx, total, tile_path.name, tile_path.stat().st_size / 1024 / 1024))
                     continue
 
             sub_query = build_query(
                 sub_bbox, keys, args.timeout, types=args.types, preset_exprs=preset_exprs)
-            print("[%d/%d] 拉取 %s (%s,%s,%s,%s) ..." % (
-                idx, total, tile_path.name, sub_bbox[0], sub_bbox[1], sub_bbox[2], sub_bbox[3]), flush=True)
+            log("[%d/%d] 拉取 %s (%s,%s,%s,%s) ..." % (
+                idx, total, tile_path.name, sub_bbox[0], sub_bbox[1], sub_bbox[2], sub_bbox[3]))
             try:
-                payload = fetch_overpass(args.endpoint, sub_query, args.timeout, retries=args.retries)
+                payload = fetch_overpass(endpoints, sub_query, args.timeout, retries=args.retries)
             except RuntimeError as exc:
-                print("! 分块 %s 拉取失败：%s" % (tile_path.name, exc))
-                print("  已完成的分块保留在 %s，稍后重跑同一命令即可断点续传。" % cache_dir)
+                log("! 分块 %s 拉取失败：%s" % (tile_path.name, exc))
+                log("  已完成的分块保留在 %s，稍后重跑同一命令即可断点续传。" % cache_dir)
                 return 1
 
             tmp_tile = tile_path.with_suffix(".osm.tmp")
             tmp_tile.write_bytes(payload)
             tmp_tile.replace(tile_path)
-            print("    已保存 %s (%.2f MB)" % (tile_path.name, tile_path.stat().st_size / 1024 / 1024), flush=True)
+            log("    已保存 %s (%.2f MB)" % (tile_path.name, tile_path.stat().st_size / 1024 / 1024))
 
             if idx < total and args.delay > 0:
                 time.sleep(args.delay)
 
-        print("正在用 osmium merge 合并去重 %d 个分块 ..." % total, flush=True)
+        log("正在用 osmium merge 合并去重 %d 个分块 ..." % total)
         cmd = [osmium, "merge", "-O", "-f", out_format, "-o", str(target)] + [str(p) for p in tile_paths]
-        print("+ " + " ".join(cmd), flush=True)
+        log("+ " + " ".join(cmd))
         rc = subprocess.run(cmd).returncode
         if rc != 0:
-            print("! osmium merge 失败，退出码 %d（分块缓存已保留在 %s）" % (rc, cache_dir))
+            log("! osmium merge 失败，退出码 %d（分块缓存已保留在 %s）" % (rc, cache_dir))
             return rc
 
         if not args.keep_cache:
             shutil.rmtree(cache_dir, ignore_errors=True)
 
+    if args.clip:
+        log("按目标 bbox 裁剪外围超大 relation 多余成员（smart 策略保留完整 way）...")
+        bbox_arg = f"{bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]}"
+        clipped_tmp = target.with_name(target.name + ".clip.tmp")
+        cmd = [osmium, "extract", "-O", "-s", "smart", "-b", bbox_arg,
+               "-f", out_format, "-o", str(clipped_tmp), str(target)]
+        log("+ " + " ".join(cmd))
+        rc = subprocess.run(cmd).returncode
+        if rc != 0:
+            if clipped_tmp.exists():
+                clipped_tmp.unlink()
+            log("! osmium extract 裁剪失败，退出码 %d" % rc)
+            return rc
+        clipped_tmp.replace(target)
+
     if not args.no_verify:
         if out_format == "osm":
-            print("输出体检：")
-            report_osm_health(target)
+            log("输出体检：")
+            stats = report_osm_health(target, log_fn=log)
+            if stats and stats.get("duplicate_ids", 0) > 0:
+                removed = dedupe_osm_xml_versions(target)
+                log("  已自动去重 %d 条跨块并发编辑产生的旧版本重复记录" % removed)
         if osmium:
-            print("引用完整性检查（含 relation 成员）：")
+            log("引用完整性检查（含 relation 成员）：")
             rc = subprocess.run([osmium, "check-refs", "-r", str(target)]).returncode
             if rc != 0:
-                print("! check-refs -r 失败，退出码 %d" % rc)
+                log("! check-refs -r 失败，退出码 %d" % rc)
                 return rc
 
-    print("完成：%s，%.2f MB" % (target, target.stat().st_size / 1024 / 1024))
-    print("JOSM 打开后照常编辑、Ctrl+S 保存与上传；本文件保留了标签与元数据。")
+    log("完成：%s，%.2f MB" % (target, target.stat().st_size / 1024 / 1024))
+    log("JOSM 打开后照常编辑、Ctrl+S 保存与上传；本文件保留了标签与元数据。")
     return 0
 
 
