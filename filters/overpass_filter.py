@@ -88,7 +88,7 @@ def _osmium_expr_to_overpass(expr, bbox_str):
     return stmts
 
 
-def build_query(bbox, keys, timeout, types="nwr", preset_exprs=None):
+def build_query(bbox, keys, timeout, types="nwr", preset_exprs=None, with_shared_ways=False):
     left, bottom, right, top = bbox
     bbox_str = f"{bottom},{left},{top},{right}"
     statements = []
@@ -104,6 +104,16 @@ def build_query(bbox, keys, timeout, types="nwr", preset_exprs=None):
     # 去重保序
     statements = list(dict.fromkeys(statements))
     body = "\n".join(statements)
+    if with_shared_ways:
+        return (
+            "[out:xml][timeout:%d];\n"
+            "(\n%s\n)->.target;\n"
+            "(.target; .target >;)->.down;\n"
+            "way(bn.down)->.shared_ways;\n"
+            "(.down; .shared_ways; .shared_ways >;);\n"
+            "out meta;\n"
+            % (timeout, body)
+        )
     return ("[out:xml][timeout:%d];\n(\n%s\n);\n(._;>;);\nout meta;\n"
             % (timeout, body))
 
@@ -248,6 +258,8 @@ def main():
                         help="单次/单块遇 429/502/504/超时时的重试次数（默认 3）")
     parser.add_argument("--clip", action="store_true",
                         help="合并后按 --bbox 用 osmium extract -s smart 裁剪外省超大 relation 多余成员，显著减小体积")
+    parser.add_argument("--with-shared-ways", action="store_true",
+                        help="通过 Overpass way(bn) 额外补拉与目标要素共用节点的父 way（如与用地粘连的道路/边界），避免 JOSM 删面时误删共用节点导致上传 412 冲突")
     parser.add_argument("--timeout", type=int, default=180, help="Overpass 超时秒数")
     parser.add_argument("--endpoint", default=None,
                         help="指定单个 Overpass 服务地址；默认自动在多镜像间故障转移")
@@ -280,13 +292,17 @@ def main():
     keys = args.key if (args.key or preset_exprs) else ["natural", "landuse", "water", "waterway"]
     cols, rows = args.grid
     is_chunked = cols * rows > 1
-    query = build_query(bbox, keys, args.timeout, types=args.types, preset_exprs=preset_exprs)
+    query = build_query(
+        bbox, keys, args.timeout, types=args.types, preset_exprs=preset_exprs,
+        with_shared_ways=args.with_shared_ways)
 
     print("技术路线：Overpass 按需下载（out meta 去重，不拉取孤立空点）")
     if args.preset:
         print("要素预设：%s" % ", ".join(args.preset))
     if keys:
         print("标签规则：%s（对象类型：%s）" % (", ".join(keys), args.types))
+    if args.with_shared_ways:
+        print("共点保护：已开启 --with-shared-ways（通过 way(bn) 补拉共用节点的父 way，防止误删共用节点）")
     if is_chunked:
         print("分块网格：%dx%d（共 %d 块，串行拉取 + 断点续传 + 本地 osmium merge 去重合并）" % (
             cols, rows, cols * rows))
@@ -359,7 +375,8 @@ def main():
                     continue
 
             sub_query = build_query(
-                sub_bbox, keys, args.timeout, types=args.types, preset_exprs=preset_exprs)
+                sub_bbox, keys, args.timeout, types=args.types, preset_exprs=preset_exprs,
+                with_shared_ways=args.with_shared_ways)
             log("[%d/%d] 拉取 %s (%s,%s,%s,%s) ..." % (
                 idx, total, tile_path.name, sub_bbox[0], sub_bbox[1], sub_bbox[2], sub_bbox[3]))
             try:

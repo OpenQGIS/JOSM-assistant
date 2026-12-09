@@ -51,8 +51,9 @@ python filters/josm_quick_filter.py D:/JOSM-data/hainan.osm.pbf --preset area --
 # 在线 Overpass 按预设拉取最新数据（单块片区，out meta 完整元数据，无孤立空点）
 python filters/overpass_filter.py --bbox 109.4575,18.3076,109.7260,18.6664 --preset area --fetch -o D:/JOSM-data/hainan_area_fresh.osm
 
-# 在线 Overpass 网格分块拉取 + gzip 流式传输 + 多镜像自动切换 + 断点续传 + 本地 osmium merge 去重合并（加 --clip 可裁掉外省超大 relation 多余成员）
-python filters/overpass_filter.py --bbox 108.6,18.1,111.1,20.2 --preset area --grid 3x3 --clip --fetch -o D:/JOSM-data/hainan_area_latest.osm
+# 在线 Overpass 网格分块拉取 + gzip 流式传输 + 多镜像自动切换 + 断点续传 + 本地 osmium merge 去重合并
+# （加 --clip 裁掉外省超大 relation 多余成员；加 --with-shared-ways 自动补拉与用地共点的道路/边界等父 way，防 JOSM 删面误删共用节点）
+python filters/overpass_filter.py --bbox 108.6,18.1,111.1,20.2 --preset area --grid 3x3 --clip --with-shared-ways --fetch -o D:/JOSM-data/hainan_area_latest.osm
 
 # 已有 .osm.pbf 直接转为 JOSM 免插件可读写的 .osm
 python converters/pbf_to_osm.py D:/JOSM-data/hainan_area.osm.pbf

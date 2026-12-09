@@ -4,6 +4,9 @@
 
 ## [2026-12-09]
 
+### 新增
+- **Overpass 共点父线条保护（`--with-shared-ways`）**（`filters/overpass_filter.py`）：通过 Overpass `way(bn.down)` 精准补拉与目标预设要素共用节点的父 way（如与用地粘连的公路、铁路、建筑等）及其完整节点，在不引入无关全量路网的前提下，避免 JOSM 删除/修改用地时误删共用节点导致上传 412 冲突。
+
 ### 修复
 - **Overpass XML 有效性校验加固**（`filters/overpass_filter.py`）：`validate_overpass_xml()` 改为强制校验首部包含 `<osm` 且尾部包含 `</osm>`，修复备用镜像（如 `overpass.private.coffee`）返回带 `<?xml` 头的 XHTML 报错页时被误判为有效 OSM XML 的问题，并拦截传输截断的不完整响应。
 - **多镜像 HTTPS 证书异常自动回退**（`filters/overpass_filter.py`）：多镜像故障转移模式下遇到单个镜像触发 `SSLCertVerificationError`（如 `maps.mail.ru` 自签名证书链）时不再直接终止，而是记录错误并继续轮换下一个镜像（仅在单镜像模式下立即报错退出）。
