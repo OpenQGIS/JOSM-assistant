@@ -2,6 +2,17 @@
 
 本项目所有重要变更均记录在此文件中。
 
+## [2026-12-09]
+
+### 修复
+- **Overpass XML 有效性校验加固**（`filters/overpass_filter.py`）：`validate_overpass_xml()` 改为强制校验首部包含 `<osm` 且尾部包含 `</osm>`，修复备用镜像（如 `overpass.private.coffee`）返回带 `<?xml` 头的 XHTML 报错页时被误判为有效 OSM XML 的问题，并拦截传输截断的不完整响应。
+- **多镜像 HTTPS 证书异常自动回退**（`filters/overpass_filter.py`）：多镜像故障转移模式下遇到单个镜像触发 `SSLCertVerificationError`（如 `maps.mail.ru` 自签名证书链）时不再直接终止，而是记录错误并继续轮换下一个镜像（仅在单镜像模式下立即报错退出）。
+
+### 文档与日志
+- **logs/**：归档海南全岛 `area` 预设 `3x3` 分块 + `--clip` 裁剪实测运行日志与异常排障记录（`logs/2026-12-09_hainan_area_overpass_3x3.md`）。
+
+---
+
 ## [2026-12-04]
 
 ### 新增

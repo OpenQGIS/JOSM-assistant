@@ -111,8 +111,10 @@ def build_query(bbox, keys, timeout, types="nwr", preset_exprs=None):
 def validate_overpass_xml(payload):
     """校验 Overpass 返回是否为有效 OSM XML 且不含超时/限流 remark 报错。"""
     head = payload[:512].lstrip()
-    if not (head.startswith(b"<?xml") or b"<osm" in head):
-        return "返回内容不是有效 OSM XML（可能是 Overpass 限流或 HTML 错误页）"
+    if b"<osm" not in head:
+        return "返回内容不是有效 OSM XML（可能是 Overpass 限流或 HTML/XHTML 错误页）"
+    if b"</osm>" not in payload[-256:]:
+        return "OSM XML 不完整（缺少 </osm> 结束标签，可能是传输中途截断）"
     text = payload.decode("utf-8", errors="replace")
     match = REMARK_RE.search(text)
     if match:
@@ -200,11 +202,14 @@ def fetch_overpass(endpoints, query, timeout, retries=3):
                 raise RuntimeError(last_err) from exc
         except urllib.error.URLError as exc:
             if isinstance(exc.reason, ssl.SSLCertVerificationError):
-                raise RuntimeError(
-                    "HTTPS 证书校验失败（当前 Python 可能缺少系统根证书，建议改用 Miniforge/Conda Python）："
-                    + str(exc.reason)
-                ) from exc
-            last_err = f"网络错误：{exc.reason}"
+                if len(endpoints) == 1:
+                    raise RuntimeError(
+                        "HTTPS 证书校验失败（当前 Python 可能缺少系统根证书，建议改用 Miniforge/Conda Python）："
+                        + str(exc.reason)
+                    ) from exc
+                last_err = f"HTTPS 证书校验失败：{exc.reason}"
+            else:
+                last_err = f"网络错误：{exc.reason}"
         except (TimeoutError, OSError) as exc:
             last_err = f"连接超时或中断：{exc}"
 
