@@ -125,32 +125,83 @@ node[restriction] {
 /* bridge, tunnel */
 /******************/
 
-way[bridge=yes]::core_bridge,
-way[bridge=viaduct]::core_bridge,
-way[bridge=swing]::core_bridge,
-way[bridge=movable]::core_bridge,
-way[bridge=cantilever]::core_bridge,
-way[bridge=covered]::core_bridge,
-way[bridge=low_water_crossing]::core_bridge,
-way[bridge=trestle]::core_bridge,
-way[bridge=aqueduct]::core_bridge {
+/* 还原 iD 风格：桥梁按缩放分档收细 + 真平头黑边（dashes: 100000, 0 触发 JOSM CAP_BUTT） */
+way|z16-[bridge=yes]::core_bridge,
+way|z16-[bridge=viaduct]::core_bridge,
+way|z16-[bridge=swing]::core_bridge,
+way|z16-[bridge=movable]::core_bridge,
+way|z16-[bridge=cantilever]::core_bridge,
+way|z16-[bridge=covered]::core_bridge,
+way|z16-[bridge=low_water_crossing]::core_bridge,
+way|z16-[bridge=trestle]::core_bridge,
+way|z16-[bridge=boardwalk]::core_bridge,
+way|z16-[bridge=aqueduct]::core_bridge {
     major-z-index: 2;
     object-z-index: -1;
-    width: +10;
-    color: bridge#000000;
-    opacity: 0.92;
+    width: +4;
+    color: bridge#1a1a1a;
+    opacity: 0.88;
     dashes: 100000, 0;
 }
-way[tunnel=yes]::core_tunnel,
-way[tunnel=culvert]::core_tunnel,
-way[tunnel=building_passage]::core_tunnel,
-way[tunnel=avalanche_protector]::core_tunnel {
+way|z15[bridge=yes]::core_bridge,
+way|z15[bridge=viaduct]::core_bridge,
+way|z15[bridge=swing]::core_bridge,
+way|z15[bridge=movable]::core_bridge,
+way|z15[bridge=cantilever]::core_bridge,
+way|z15[bridge=covered]::core_bridge,
+way|z15[bridge=low_water_crossing]::core_bridge,
+way|z15[bridge=trestle]::core_bridge,
+way|z15[bridge=boardwalk]::core_bridge,
+way|z15[bridge=aqueduct]::core_bridge {
     major-z-index: 2;
     object-z-index: -1;
-    width: 2;
-    color: tunnel#964B00;
-    opacity: 0.5;
+    width: +3;
+    color: bridge#1a1a1a;
+    opacity: 0.88;
     dashes: 100000, 0;
+}
+way|z-14[bridge=yes]::core_bridge,
+way|z-14[bridge=viaduct]::core_bridge,
+way|z-14[bridge=swing]::core_bridge,
+way|z-14[bridge=movable]::core_bridge,
+way|z-14[bridge=cantilever]::core_bridge,
+way|z-14[bridge=covered]::core_bridge,
+way|z-14[bridge=low_water_crossing]::core_bridge,
+way|z-14[bridge=trestle]::core_bridge,
+way|z-14[bridge=boardwalk]::core_bridge,
+way|z-14[bridge=aqueduct]::core_bridge {
+    major-z-index: 2;
+    object-z-index: -1;
+    width: +2;
+    color: bridge#1a1a1a;
+    opacity: 0.85;
+    dashes: 100000, 0;
+}
+
+/* 还原 iD 风格：隧道按缩放分档 + 虚线外框 */
+way|z16-[tunnel=yes]::core_tunnel,
+way|z16-[tunnel=culvert]::core_tunnel,
+way|z16-[tunnel=flooded]::core_tunnel,
+way|z16-[tunnel=building_passage]::core_tunnel,
+way|z16-[tunnel=avalanche_protector]::core_tunnel {
+    major-z-index: 2;
+    object-z-index: -1;
+    width: +3;
+    color: tunnel#4a3b32;
+    opacity: 0.78;
+    dashes: 6, 4;
+}
+way|z-15[tunnel=yes]::core_tunnel,
+way|z-15[tunnel=culvert]::core_tunnel,
+way|z-15[tunnel=flooded]::core_tunnel,
+way|z-15[tunnel=building_passage]::core_tunnel,
+way|z-15[tunnel=avalanche_protector]::core_tunnel {
+    major-z-index: 2;
+    object-z-index: -1;
+    width: +2;
+    color: tunnel#4a3b32;
+    opacity: 0.72;
+    dashes: 4, 3;
 }
 node[oneway],
 node[bridge],
