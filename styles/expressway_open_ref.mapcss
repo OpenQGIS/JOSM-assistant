@@ -142,3 +142,50 @@ node[ref_pin="already_open"] {
     text-halo-radius: 2;
     text-offset-y: -12;
 }
+
+/* ====== 多源互通 POI 交叉参考点 (*_poi_ref.osm) ====== */
+node[ref_poi="toll_booth"] {
+    symbol-shape: pentagon;
+    symbol-size: 15;
+    symbol-fill-color: #9933FF;
+    symbol-stroke-color: #FFFFFF;
+    symbol-stroke-width: 2;
+    z-index: 22;
+    text: tag("name");
+    font-size: 12;
+    font-weight: bold;
+    text-color: #5500AA;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -14;
+}
+
+node[ref_poi="exit"] {
+    symbol-shape: triangle;
+    symbol-size: 14;
+    symbol-fill-color: #00AAAA;
+    symbol-stroke-color: #FFFFFF;
+    symbol-stroke-width: 2;
+    z-index: 21;
+    text: tag("name");
+    font-size: 12;
+    text-color: #006666;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -14;
+}
+
+node[ref_poi="services"] {
+    symbol-shape: square;
+    symbol-size: 13;
+    symbol-fill-color: #FF6600;
+    symbol-stroke-color: #FFFFFF;
+    symbol-stroke-width: 2;
+    z-index: 21;
+    text: tag("name");
+    font-size: 11;
+    text-color: #AA4400;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -13;
+}
