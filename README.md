@@ -7,10 +7,15 @@
 
 ```text
 JOSM-assistant/
-├── filters/                  # 三条数据提取路线
+├── filters/                  # 数据提取路线
 │   ├── josm_quick_filter.py  # 路线 A：osmium-tool CLI 快速裁剪（主入口）
 │   ├── pyosmium_filter.py    # 路线 B：pyosmium 自定义 Python 过滤
-│   └── overpass_filter.py    # 路线 C：Overpass API 按需下载
+│   ├── overpass_filter.py    # 路线 C：Overpass API 按需下载
+│   └── expressway_corridor.py# 路线 D：高速走廊分级缓冲拉取与分段通车参考层生成
+├── styles/                   # JOSM MapCSS 辅助渲染样式
+│   └── expressway_open_ref.mapcss
+├── configs/                  # 项目级高速走廊配置范例
+│   └── sichuan_2026_expressways.json
 ├── converters/               # 格式无损互转与逆向合入
 │   ├── pbf_to_osm.py         # .osm.pbf -> .osm (XML)
 │   ├── osm_to_pbf.py         # .osm (XML) -> .osm.pbf
@@ -66,4 +71,8 @@ python converters/merge_osm.py D:/JOSM-data/hainan.osm.pbf D:/JOSM-data/hainan_a
 
 # 逆向合回底图：生成离线私有底图 PBF（所有负 ID 映射为 900 亿以上私有正 ID）
 python converters/merge_osm.py D:/JOSM-data/hainan.osm.pbf D:/JOSM-data/hainan_area.osm --id-mode private --tag-local-id -o D:/JOSM-data/hainan_private.osm.pbf
+
+# 高速分段通车一体化拉取（主线 300m + 互通 1000m 分级缓冲 + 双路并发 + 无损合并 + 只读分色参考层）
+python filters/expressway_corridor.py --config configs/sichuan_2026_expressways.json -o D:/JOSM-data/2026_sichuan_expressways
+# 在 JOSM 中：F12 -> 地图样式 -> + 添加 styles/expressway_open_ref.mapcss，随后同时拖入 *_edit.osm 和 *_ref.osm
 ```

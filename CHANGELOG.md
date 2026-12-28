@@ -2,6 +2,18 @@
 
 本项目所有重要变更均记录在此文件中。
 
+## [2026-12-28]
+
+### 新增
+- **高速走廊分级缓冲拉取与分段通车参考层工具**（`filters/expressway_corridor.py`）：
+  - 支持主线 `300m` + 互通/收费站 `1000m` 分级缓冲拉取，同步获取出口点（`motorway_junction`）、收费站点（`toll_booth`）、服务区、改移道路与连接线，且仅拉取 `route|restriction|destination_sign|enforcement` 关系头防止拉爆跨省数据。
+  - 支持多高速走廊子块 2 路并发拉取、断点续传、按 `(type, id)` 无损去重合并为单一 `*_edit.osm`（解决共线枢纽如宜攀/西昭交汇冲突）。
+  - 自动沿 OSM 真实高速主线按起止互通切片，生成带 `upload="never" locked="true"` 的只读分色参考层 `*_ref.osm` 及 Markdown 检查清单。
+- **JOSM 高速分段通车 MapCSS 样式**（`styles/expressway_open_ref.mapcss`）：支持绿（计划开通）、红虚线（暂未开通勿改）、黄虚线（待公告复核）、蓝（既有已通）高亮带与起止拆线点中文标注。
+- **范例配置与实测归档**：新增 `configs/sichuan_2026_expressways.json`（四川 2026 年底 5 条通车高速）与 `logs/2026-12-28_sichuan_expressways_workflow.md`。
+
+---
+
 ## [2026-12-09]
 
 ### 新增

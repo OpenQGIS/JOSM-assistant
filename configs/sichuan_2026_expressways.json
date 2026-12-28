@@ -1,0 +1,180 @@
+{
+  "title": "四川 2026 年底通车 5 条高速公路 JOSM 一体化数据包",
+  "output_prefix": "sichuan_2026_all5",
+  "corridors": [
+    {
+      "id": "guangmian_G0521",
+      "label": "1_广绵扩容(G0521)",
+      "match_refs": ["G0521"],
+      "match_names": ["汉蓉", "广绵"],
+      "default_status": "planned_open",
+      "default_label": "广绵扩容(G0521): 周家河-梓潼 [2026年底]",
+      "auto_endpoints": {
+        "axis": "lat",
+        "start_name": "【广绵北端】周家河枢纽方向",
+        "end_name": "【广绵南端】梓潼衔接点",
+        "type": "open_boundary",
+        "note": "2026年底全线贯通"
+      },
+      "chunks": [
+        {
+          "name": "01a_guangmian_north",
+          "selectors": [
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G0521\"](32.00,105.35,32.55,105.95)",
+            "way[\"highway\"=\"construction\"][\"construction\"=\"motorway\"][\"name\"~\"汉蓉|广绵\"](32.00,105.35,32.55,105.95)"
+          ]
+        },
+        {
+          "name": "01b_guangmian_south",
+          "selectors": [
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G0521\"](31.45,104.80,32.05,105.55)",
+            "way[\"highway\"=\"construction\"][\"construction\"=\"motorway\"][\"name\"~\"汉蓉|广绵\"](31.45,104.80,32.05,105.55)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xizhao_G7611",
+      "label": "2_西昭/都香高速(G7611)",
+      "match_refs": ["G7611"],
+      "exclude_refs": ["G4216"],
+      "default_status": "planned_open",
+      "default_label": "西昭/都香(G7611): 2027-01-01 0时全线试运行",
+      "auto_endpoints": {
+        "axis": "lon",
+        "start_name": "【西昭西端】西昌小庙乡起点",
+        "end_name": "【西昭东端】金阳/川滇界方向",
+        "type": "open_boundary",
+        "note": "2027-01-01 0时全线试运行"
+      },
+      "chunks": [
+        {
+          "name": "02a1_xizhao_xichang",
+          "selectors": [
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G7611\"](27.75,102.10,28.15,102.48)"
+          ]
+        },
+        {
+          "name": "02a2_xizhao_mid",
+          "selectors": [
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G7611\"](27.65,102.45,28.15,102.95)"
+          ]
+        },
+        {
+          "name": "02b_xizhao_east",
+          "selectors": [
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G7611\"](27.15,102.85,28.05,103.32)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yipan_G4216",
+      "label": "3_宜攀高速(G4216+S86)",
+      "match_refs": ["G4216", "S86"],
+      "match_names": ["永善支线", "蓉丽", "宜攀", "沿江"],
+      "default_status": "not_open_yet",
+      "default_label": "宜攀未通段C: 其余在建段(勿改)",
+      "segment_rules": [
+        {"match_ref": "S86", "status": "planned_open", "label": "宜攀(S86): 永善支线(卡哈洛大桥)"},
+        {"match_name": "永善", "status": "planned_open", "label": "宜攀(S86): 永善支线(卡哈洛大桥)"},
+        {"lat_range": [28.444, 28.698], "status": "planned_open", "label": "宜攀(G4216)段1: 杨柳坝-双河"},
+        {"lat_range": [28.253, 28.444], "status": "not_open_yet", "label": "宜攀未通段A: 双河-雷波(勿改)"},
+        {"lat_range": [28.108, 28.253], "status": "planned_open", "label": "宜攀(G4216)段2: 雷波-上田坝"},
+        {"lat_range": [27.972, 28.108], "status": "not_open_yet", "label": "宜攀未通段B: 上田坝-卡哈洛(勿改)"},
+        {"lat_range": [27.558, 27.972], "status": "planned_open", "label": "宜攀(G4216)段3: 卡哈洛-芦稿(含金阳)"},
+        {"lat_range": [27.375, 27.425], "lon_range": [102.915, 103.120], "status": "need_verify", "label": "宜攀待复核: 金宁段(对坪-中坝方向)"}
+      ],
+      "anchors": [
+        {"name": "【宜攀起点】杨柳坝枢纽", "lat": 28.69301, "lon": 103.87831, "type": "open_boundary", "note": "宜攀段1(杨柳坝-双河)起点"},
+        {"name": "【宜攀拆线】双河互通", "lat": 28.44592, "lon": 103.70117, "type": "open_boundary", "note": "宜攀段1终点；以南至雷波暂未开通"},
+        {"name": "【宜攀勿改】汶水互通", "lat": 28.32827, "lon": 103.64396, "type": "not_open", "note": "双河-雷波未贯通段，切勿改通"},
+        {"name": "【宜攀拆线】雷波互通", "lat": 28.25185, "lon": 103.53761, "type": "open_boundary", "note": "宜攀段2(雷波-上田坝)起点"},
+        {"name": "【宜攀拆线】上田坝互通", "lat": 28.10959, "lon": 103.44125, "type": "open_boundary", "note": "宜攀段2终点；以南至卡哈洛暂未开通"},
+        {"name": "【宜攀拆线】卡哈洛综合体", "lat": 27.97075, "lon": 103.48025, "type": "open_boundary", "note": "宜攀段3(卡哈洛-芦稿)及永善支线S86起点"},
+        {"name": "金阳收费站/互通", "lat": 27.62135, "lon": 103.22493, "type": "open_mid", "note": "宜攀段3内，金阳收费站同步投用"},
+        {"name": "【共线枢纽】芦稿枢纽(G4216/G7611)", "lat": 27.56007, "lon": 103.19145, "type": "open_boundary", "note": "宜攀与西昭/都香高速共线北端枢纽"},
+        {"name": "【共线枢纽】春江枢纽(G4216/G7611)", "lat": 27.42340, "lon": 103.13087, "type": "already_open", "note": "宜攀与西昭/都香高速共线南端枢纽"},
+        {"name": "【待复核】对坪互通(金宁段)", "lat": 27.40816, "lon": 103.10855, "type": "verify", "note": "金宁段年底计划含对坪至中坝隧道进口约22km，待最终公告复核"}
+      ],
+      "chunks": [
+        {
+          "name": "03a_yipan_north",
+          "selectors": [
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G4216|S86\"](28.15,103.40,28.78,104.10)",
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"name\"~\"永善支线|蓉丽|宜攀|沿江\"](28.15,103.40,28.78,104.10)"
+          ]
+        },
+        {
+          "name": "03b_yipan_mid",
+          "selectors": [
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G4216|S86\"](27.50,103.05,28.22,103.68)",
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"name\"~\"永善支线|蓉丽|宜攀|沿江\"](27.50,103.05,28.22,103.68)"
+          ]
+        },
+        {
+          "name": "03c_yipan_south",
+          "selectors": [
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G4216|S86\"](27.00,102.65,27.58,103.28)",
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"name\"~\"永善支线|蓉丽|宜攀|沿江\"](27.00,102.65,27.58,103.28)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zhenguang_S15",
+      "label": "4_镇广高速(S15)",
+      "match_refs": ["S15"],
+      "match_names": ["镇广"],
+      "default_status": "planned_open",
+      "default_label": "镇广高速(S15): 通江-平昌白衣 [2026年底]",
+      "auto_endpoints": {
+        "axis": "lat",
+        "start_name": "【镇广北端】通江衔接点",
+        "end_name": "【镇广南端】平昌白衣互通",
+        "type": "open_boundary",
+        "note": "2026年底剩余55km全线贯通"
+      },
+      "chunks": [
+        {
+          "name": "04_zhenguang_S15",
+          "selectors": [
+            "way[\"highway\"=\"construction\"][\"construction\"=\"motorway\"][\"ref\"~\"S15\"](31.35,106.95,32.00,107.45)",
+            "way[\"highway\"=\"motorway\"][\"ref\"~\"S15\"](31.35,106.95,31.45,107.25)",
+            "way[\"highway\"=\"motorway\"][\"ref\"~\"S15\"](31.83,107.18,31.95,107.30)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nantong_S25",
+      "label": "5_南潼高速(S25)",
+      "match_refs": ["S25"],
+      "match_names": ["南潼"],
+      "default_status": "planned_open",
+      "default_label": "南潼高速(S25): 顺庆-嘉陵-蓬南 [2026年底]",
+      "auto_endpoints": {
+        "axis": "lat",
+        "start_name": "【南潼北端】顺庆新复乡起点",
+        "end_name": "【南潼南端】蓬南枢纽衔接点",
+        "type": "open_boundary",
+        "note": "2026年底四川境全线贯通（个别涉铁收费站开放情况以通告为准）"
+      },
+      "chunks": [
+        {
+          "name": "05a_nantong_north",
+          "selectors": [
+            "way[\"highway\"=\"construction\"][\"construction\"=\"motorway\"][\"ref\"~\"S25\"](30.65,105.80,30.95,106.25)"
+          ]
+        },
+        {
+          "name": "05b_nantong_south",
+          "selectors": [
+            "way[\"highway\"=\"construction\"][\"construction\"=\"motorway\"][\"ref\"~\"S25\"](30.25,105.60,30.70,106.15)",
+            "way[\"highway\"=\"motorway\"][\"ref\"~\"S25\"](30.25,105.85,30.50,106.05)"
+          ]
+        }
+      ]
+    }
+  ]
+}
