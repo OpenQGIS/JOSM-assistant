@@ -36,22 +36,32 @@
     {
       "id": "xizhao_G7611",
       "label": "2_西昭/都香高速(G7611)",
-      "match_refs": ["G7611"],
+      "match_refs": ["G7611", "SW"],
+      "match_names": ["西昌绕城"],
       "exclude_refs": ["G4216"],
       "default_status": "planned_open",
       "default_label": "西昭/都香(G7611): 2027-01-01 0时全线试运行",
-      "auto_endpoints": {
-        "axis": "lon",
-        "start_name": "【西昭西端】西昌小庙乡起点",
-        "end_name": "【西昭东端】金阳/川滇界方向",
-        "type": "open_boundary",
-        "note": "2027-01-01 0时全线试运行"
-      },
+      "segment_rules": [
+        {"match_ref": "G7611", "lat_range": [27.00, 27.85], "lon_range": [101.80, 102.50], "status": "not_open_yet", "label": "西香高速(G7611南段在建): 切勿改通！"},
+        {"match_ref": "SW", "lat_range": [27.89, 27.96], "lon_range": [102.18, 102.37], "status": "planned_open", "label": "西昭西昌北段(OSM标为西昌绕城SW): 接小庙枢纽G5"}
+      ],
+      "anchors": [
+        {"name": "【西昭起点】小庙枢纽(接G5)", "lat": 27.91389, "lon": 102.19251, "type": "open_boundary", "note": "西昭高速(G7611东段)西端起点，接G5京昆高速，2027-01-01 0时通车"},
+        {"name": "【勿改】西香高速起点(在建不通)", "lat": 27.71581, "lon": 102.19105, "type": "not_open", "note": "西昌南G7611西段(西香高速)在建中，今年底不通车，切勿误改！"},
+        {"name": "昭觉枢纽(接乐西S7)", "lat": 27.97135, "lon": 102.84118, "type": "open_mid", "note": "西昭高速与乐西高速(S7)交汇枢纽"}
+      ],
       "chunks": [
+        {
+          "name": "02a0_xizhao_xiaomiao_sw",
+          "selectors": [
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"=\"SW\"](27.88,102.16,27.97,102.38)",
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"name\"~\"西昌绕城\"](27.88,102.16,27.97,102.38)"
+          ]
+        },
         {
           "name": "02a1_xizhao_xichang",
           "selectors": [
-            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G7611\"](27.75,102.10,28.15,102.48)"
+            "way[\"highway\"~\"^(motorway|construction)$\"][\"ref\"~\"G7611\"](27.85,102.15,28.15,102.48)"
           ]
         },
         {
