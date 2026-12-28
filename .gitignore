@@ -5,3 +5,7 @@ __pycache__/
 *.osm.pbf
 *.pbf
 .env
+.env.*
+keys.txt
+*key*.txt
+*.key

@@ -338,16 +338,22 @@ def query_tianditu(lat: float, lon: float, radius: int, tk: str) -> list[dict]:
 # ============================================================
 # 4. 导出 JOSM 只读参考层 (*_poi_ref.osm) 与多源对照 CSV
 # ============================================================
-def load_env_file(path: str | None) -> None:
-    if not path or not os.path.exists(path):
-        return
-    with open(path, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+def load_env_file(path: str | None) -> str | None:
+    candidates = [path] if path else []
+    candidates.extend([r"D:\JOSM-data\keys.txt", "keys.txt", ".env"])
+    for p in candidates:
+        if p and os.path.exists(p):
+            with open(p, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    val = v.strip().strip('"').strip("'")
+                    if val:
+                        os.environ.setdefault(k.strip(), val)
+            return p
+    return None
 
 
 def write_outputs(pois: list[dict], out_osm: str, out_csv: str) -> None:
@@ -399,7 +405,7 @@ def main() -> None:
     parser.add_argument("-o", "--out-dir", help="输出目录（默认与 edit_osm 同目录）")
     parser.add_argument("--radius", type=int, default=1500, help="每个互通的周边查询半径（米，默认 1500）")
     parser.add_argument("--cluster-km", type=float, default=2.2, help="互通匝道聚类半径（公里，默认 2.2）")
-    parser.add_argument("--env-file", default=".env", help="可选 .env 密钥文件路径（默认读取当前目录 .env）")
+    parser.add_argument("--env-file", default=None, help="密钥文件路径（默认依次自动查找 D:/JOSM-data/keys.txt -> ./keys.txt -> ./.env）")
     parser.add_argument("--delay", type=float, default=0.35, help="每次 API 请求间隔秒数（防 QPS 限流）")
     parser.add_argument("--dry-run", action="store_true", help="仅聚类输出互通中心点，不发起在线 API 请求")
     args = parser.parse_args()
