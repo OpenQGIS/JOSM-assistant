@@ -75,7 +75,7 @@ setting::qa_brgtun_name_warn {
 
 setting::id_selected_nodes {
   type: boolean;
-  label: tr("iD-style selected way nodes (white = regular, gray = shared/connection)");
+  label: tr("Highlight shared/connection nodes in gray on selected ways");
   default: true;
 }
 
@@ -7287,32 +7287,17 @@ way|z17-.qa_label_active!.qa_len_full!.qa_len_mid[highway=motorway][!name][!ref]
 }
 
 /**************************************************************/
-/* iD 风格选中线条节点圆点：非关联点=白圆 / 关联交点=灰圆       */
+/* 选中线条关联点：仅突出灰色连接点 (:connection)，不画白点/红点 */
 /**************************************************************/
-
-way:selected > node[setting("id_selected_nodes")] {
-    symbol-shape: circle;
-    symbol-size: 8;
-    symbol-fill-color: #ffffff;
-    symbol-stroke-color: #4d4d4d;
-    symbol-stroke-width: 1.5;
-    major-z-index: 4.96;
-}
 
 way:selected > node:connection[setting("id_selected_nodes")] {
     symbol-shape: circle;
     symbol-size: 9;
     symbol-fill-color: #b0b0b0;
     symbol-stroke-color: #3a3a3a;
-    symbol-stroke-width: 1.5;
+    symbol-stroke-width: 1.6;
     major-z-index: 4.97;
 }
-
-node:selected[setting("id_selected_nodes")] {
-    symbol-shape: circle;
-    symbol-size: 9;
-    symbol-fill-color: #ff2b2b;
-    symbol-stroke-color: #ffffff;
-    symbol-stroke-width: 1.5;
-    major-z-index: 4.98;
+way:selected > node|z-15:connection[setting("id_selected_nodes")] {
+    symbol-size: 7.5;
 }
