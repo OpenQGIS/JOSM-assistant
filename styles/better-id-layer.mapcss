@@ -7095,6 +7095,15 @@ way[area!=yes][layer>=5][tunnel][tunnel!=no]::core_tunnel {
 }
 
 /**************************************************************/
+/* 全局默认无衬线字体 (MiSans)，消除 Windows Java 默认        */
+/* Dialog 英文无衬线 + 中文宋体的混排发虚问题                  */
+/**************************************************************/
+
+node, way, area, relation {
+    font-family: "MiSans";
+}
+
+/**************************************************************/
 /* 高速路名 + 桥隧名联合标注与命名核查 (JOSM-assistant 增强)   */
 /* 含按缩放+线段长度智能截断与中长桥隧优雅降级                 */
 /**************************************************************/
@@ -7155,22 +7164,24 @@ way.qa_label_active.qa_len_full[setting("qa_road_brgtun_labels")][!"bridge:name"
         cond(has_tag_key("ref") && has_tag_key("name"), " ", ""),
         cond(has_tag_key("name"), tag("name"), "")
     ));
+    font-family: "Source Han Serif CN";
     text-position: line;
     text-color: #111111;
     text-halo-color: #ffffff;
-    text-halo-opacity: 0.95;
-    text-halo-radius: 1.8;
+    text-halo-opacity: 0.90;
+    text-halo-radius: 1.0;
     font-size: 10;
 }
 /* 中等长：只显 name（无 name 则显 ref） */
 way.qa_label_active.qa_len_mid[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][ref],
 way.qa_label_active.qa_len_mid[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][name] {
     text: eval(cond(has_tag_key("name"), tag("name"), tag("ref")));
+    font-family: "Source Han Serif CN";
     text-position: line;
     text-color: #111111;
     text-halo-color: #ffffff;
-    text-halo-opacity: 0.95;
-    text-halo-radius: 1.8;
+    text-halo-opacity: 0.90;
+    text-halo-radius: 1.0;
     font-size: 10;
 }
 
@@ -7184,21 +7195,23 @@ way.qa_label_active.qa_len_full[setting("qa_road_brgtun_labels")]["bridge:name"]
         cond(has_tag_key("ref") || has_tag_key("name"), " | ", ""),
         "桥:", tag("bridge:name")
     ));
+    font-family: "Source Han Serif CN";
     text-position: line;
     text-color: #0b2e59;
     text-halo-color: #ffffff;
-    text-halo-opacity: 0.98;
-    text-halo-radius: 2.0;
+    text-halo-opacity: 0.92;
+    text-halo-radius: 1.0;
     font-size: 10;
 }
 /* 中等长：优雅降级，只显 桥:bridge:name */
 way.qa_label_active.qa_len_mid[setting("qa_road_brgtun_labels")]["bridge:name"] {
     text: eval(concat("桥:", tag("bridge:name")));
+    font-family: "Source Han Serif CN";
     text-position: line;
     text-color: #0b2e59;
     text-halo-color: #ffffff;
-    text-halo-opacity: 0.98;
-    text-halo-radius: 2.0;
+    text-halo-opacity: 0.92;
+    text-halo-radius: 1.0;
     font-size: 10;
 }
 
@@ -7212,21 +7225,23 @@ way.qa_label_active.qa_len_full[setting("qa_road_brgtun_labels")]["tunnel:name"]
         cond(has_tag_key("ref") || has_tag_key("name"), " | ", ""),
         "隧:", tag("tunnel:name")
     ));
+    font-family: "Source Han Serif CN";
     text-position: line;
     text-color: #4a2500;
     text-halo-color: #fff6e5;
-    text-halo-opacity: 0.98;
-    text-halo-radius: 2.0;
+    text-halo-opacity: 0.92;
+    text-halo-radius: 1.0;
     font-size: 10;
 }
 /* 中等长：优雅降级，只显 隧:tunnel:name */
 way.qa_label_active.qa_len_mid[setting("qa_road_brgtun_labels")]["tunnel:name"] {
     text: eval(concat("隧:", tag("tunnel:name")));
+    font-family: "Source Han Serif CN";
     text-position: line;
     text-color: #4a2500;
     text-halo-color: #fff6e5;
-    text-halo-opacity: 0.98;
-    text-halo-radius: 2.0;
+    text-halo-opacity: 0.92;
+    text-halo-radius: 1.0;
     font-size: 10;
 }
 
@@ -7304,15 +7319,6 @@ way:selected > node|z-15:connection[setting("id_selected_nodes")] {
 }
 
 /**************************************************************/
-/* 全局统一现代无衬线字体 (MiSans)，消除 Windows Java 默认    */
-/* Dialog 英文无衬线 + 中文宋体的混排发虚问题                  */
-/**************************************************************/
-
-node, way, area, relation {
-    font-family: "MiSans";
-}
-
-/**************************************************************/
 /* 高速关键点位标注增强：收费站 / 互通出口 / 服务区 / 停车区    */
 /* 加粗高对比度文字 + 纯白厚光晕 + 上移错开高速线与路名         */
 /**************************************************************/
@@ -7323,8 +7329,8 @@ area|z16-[barrier=toll_booth][name] {
     font-family: "MiSans Medium";
     text-color: #4a0080;
     text-halo-color: #ffffff;
-    text-halo-opacity: 1.0;
-    text-halo-radius: 2.2;
+    text-halo-opacity: 0.92;
+    text-halo-radius: 1.2;
     font-size: 11;
     text-offset-y: -14;
 }
@@ -7335,8 +7341,8 @@ node|z16-[highway=motorway_junction][ref] {
     font-family: "MiSans Medium";
     text-color: #004d66;
     text-halo-color: #ffffff;
-    text-halo-opacity: 1.0;
-    text-halo-radius: 2.2;
+    text-halo-opacity: 0.92;
+    text-halo-radius: 1.2;
     font-size: 11;
     text-offset-y: -14;
 }
@@ -7349,8 +7355,8 @@ area|z16-[highway=rest_area][name] {
     font-family: "MiSans Medium";
     text-color: #8a3b00;
     text-halo-color: #ffffff;
-    text-halo-opacity: 1.0;
-    text-halo-radius: 2.0;
+    text-halo-opacity: 0.92;
+    text-halo-radius: 1.2;
     font-size: 11;
     text-offset-y: -13;
 }
