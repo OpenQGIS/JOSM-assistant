@@ -16,7 +16,8 @@
   - 新增不规范桥隧命名即时警示（红字 + 亮黄光晕）：自动标出缺少 `bridge:name` / `tunnel:name` 但 `name` 含“桥/隧道/隧洞”的路段（`⚠ <name> [缺bridge:name]` / `[缺tunnel:name]`），以及既无 `name` 又无 `ref` 的高速主线（`⚠ 高速无路名`）。
   - **按缩放 + 线段长度智能截断与优雅降级**：利用 JOSM 内置 `waylength()` 按 `z15` ~ `z19+` 分档控制标注显示（如 `z16` 下 `≥300m` 显示完整联合标注，`150~300m` 自动降级仅显 `桥:/隧:` 精简名，`<150m` 自动隐藏防止截断与遮挡短线）；匝道（`*_link`）抬高至 `z17+` 显示；过短异常路段精简为单 `⚠` 符号。
   - **选中线条关联交点高亮**：选中线时仅突出显示与其他线共用的灰色关联交点（`:connection`，`#b0b0b0` 实心圆），普通空点与单选节点保持 JOSM 原生样式，缩小视图下更易直接点选连接点。
-  - **高速关键点位标注清晰化**：为收费站（`barrier=toll_booth`）、互通出口（`highway=motorway_junction`）、服务区/停车区（`highway=services` / `rest_area`）添加 `z16+` 加粗高对比度文字 + 纯白厚光晕，并上移 `text-offset-y` 错开高速线与沿线高速路名。
+  - **高速关键点位标注清晰化**：为收费站（`barrier=toll_booth`）、互通出口（`highway=motorway_junction`）、服务区/停车区（`highway=services` / `rest_area`）添加 `z16+` 高对比度文字 + 纯白厚光晕，并上移 `text-offset-y` 错开高速线与沿线高速路名。
+  - **全局统一 MiSans 无衬线字体**：为全图 `node / way / area / relation` 统一设置 `font-family: "MiSans"`（收费站、互通出口、服务区等关键 POI 使用 `"MiSans Medium"`），彻底解决 Windows 下 Java 默认 `Dialog` 字体英文无衬线 + 中文宋体混排发虚的问题。
   - 新增三个独立样式开关（`qa_road_brgtun_labels`、`qa_brgtun_name_warn`、`id_selected_nodes`），可在 JOSM 样式面板右键按需开关。
 
 ---
