@@ -7306,7 +7306,7 @@ way|z17-.qa_label_active!.qa_len_full!.qa_len_mid[highway=motorway][!name][!ref]
 /* 不依赖 :selected 缓存，避免延迟/消失，同时拉远视图不密集      */
 /**************************************************************/
 
-way > node|z16-17:connection[setting("id_selected_nodes")] {
+way > node|z16-17:connection!:selected[setting("id_selected_nodes")] {
     symbol-shape: circle;
     symbol-size: 6.5;
     symbol-fill-color: #b0b0b0;
@@ -7314,7 +7314,7 @@ way > node|z16-17:connection[setting("id_selected_nodes")] {
     symbol-stroke-width: 1.3;
     major-z-index: 4.97;
 }
-way > node|z18-:connection[setting("id_selected_nodes")] {
+way > node|z18-:connection!:selected[setting("id_selected_nodes")] {
     symbol-shape: circle;
     symbol-size: 7.5;
     symbol-fill-color: #b0b0b0;
@@ -7322,8 +7322,17 @@ way > node|z18-:connection[setting("id_selected_nodes")] {
     symbol-stroke-width: 1.4;
     major-z-index: 4.97;
 }
-way > node|z-15:connection!:tagged[setting("id_selected_nodes")] {
+way > node|z-15:connection!:tagged!:selected[setting("id_selected_nodes")] {
     symbol-shape: none;
+}
+/* 单独选中交点时，清晰高亮为红色实心圆（白边防融底） */
+way > node:connection:selected[setting("id_selected_nodes")] {
+    symbol-shape: circle;
+    symbol-size: 8.5;
+    symbol-fill-color: #ff2222;
+    symbol-stroke-color: #ffffff;
+    symbol-stroke-width: 1.6;
+    major-z-index: 4.99;
 }
 
 /**************************************************************/
