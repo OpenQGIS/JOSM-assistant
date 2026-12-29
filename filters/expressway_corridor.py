@@ -74,10 +74,17 @@ def build_corridor_query(
   {sel_block}
 )->.main;
 (
-  way(around.main:150)["highway"="construction"]["construction"="motorway_link"];
-  way(around.main:150)["highway"="motorway_link"];
+  way(around.main:250)["highway"="construction"]["construction"="motorway_link"];
+  way(around.main:250)["highway"="motorway_link"];
   node(around.main:300)["barrier"="toll_booth"];
   node(around.main:300)["highway"="motorway_junction"];
+)->.links1;
+(
+  .links1;
+  way(around.links1:600)["highway"="construction"]["construction"="motorway_link"];
+  way(around.links1:600)["highway"="motorway_link"];
+  node(around.links1:800)["barrier"="toll_booth"];
+  node(around.links1:800)["highway"="motorway_junction"];
 )->.interchanges;
 (
   .main;
