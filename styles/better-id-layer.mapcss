@@ -75,7 +75,7 @@ setting::qa_brgtun_name_warn {
 
 setting::id_selected_nodes {
   type: boolean;
-  label: tr("Highlight shared/connection nodes in gray on selected ways");
+  label: tr("Render shared/connection nodes as gray circles at z16+ (hidden at z15 and below)");
   default: true;
 }
 
@@ -7302,20 +7302,28 @@ way|z17-.qa_label_active!.qa_len_full!.qa_len_mid[highway=motorway][!name][!ref]
 }
 
 /**************************************************************/
-/* 选中线条关联点：仅选中时突出灰色连接点 (:connection)         */
-/* 未选中时保持原生极简小点，避免城区密集路网杂乱               */
+/* 关联/连接点样式：全要素 z16+ 稳定显示灰色圆点，z15 及以下消失 */
+/* 不依赖 :selected 缓存，避免延迟/消失，同时拉远视图不密集      */
 /**************************************************************/
 
-way:selected > node:connection[setting("id_selected_nodes")] {
+way > node|z16-17:connection[setting("id_selected_nodes")] {
     symbol-shape: circle;
-    symbol-size: 8.5;
+    symbol-size: 6.5;
     symbol-fill-color: #b0b0b0;
     symbol-stroke-color: #3a3a3a;
-    symbol-stroke-width: 1.5;
+    symbol-stroke-width: 1.3;
     major-z-index: 4.97;
 }
-way:selected > node|z-15:connection[setting("id_selected_nodes")] {
-    symbol-size: 7;
+way > node|z18-:connection[setting("id_selected_nodes")] {
+    symbol-shape: circle;
+    symbol-size: 7.5;
+    symbol-fill-color: #b0b0b0;
+    symbol-stroke-color: #3a3a3a;
+    symbol-stroke-width: 1.4;
+    major-z-index: 4.97;
+}
+way > node|z-15:connection!:tagged[setting("id_selected_nodes")] {
+    symbol-shape: none;
 }
 
 /**************************************************************/

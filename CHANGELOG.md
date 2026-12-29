@@ -15,7 +15,7 @@
   - 在 `z15+` 提前显示高速、国省道、在建路及所有带 `bridge:name` / `tunnel:name` 的道路与铁路联合标注，按实际存在标签动态拼接为 `[ref] 路名`、`[ref] 路名 | 桥:桥名` 或 `[ref] 路名 | 隧:隧名`，并按缩放级别自动调整字号（`z15–16` / `z17–18` / `z19+`）。
   - 新增不规范桥隧命名即时警示（红字 + 亮黄光晕）：自动标出缺少 `bridge:name` / `tunnel:name` 但 `name` 含“桥/隧道/隧洞”的路段（`⚠ <name> [缺bridge:name]` / `[缺tunnel:name]`），以及既无 `name` 又无 `ref` 的高速主线（`⚠ 高速无路名`）。
   - **按缩放 + 线段长度智能截断与优雅降级**：利用 JOSM 内置 `waylength()` 按 `z15` ~ `z19+` 分档控制标注显示（如 `z16` 下 `≥300m` 显示完整联合标注，`150~300m` 自动降级仅显 `桥:/隧:` 精简名，`<150m` 自动隐藏防止截断与遮挡短线）；匝道（`*_link`）抬高至 `z17+` 显示；过短异常路段精简为单 `⚠` 符号。
-  - **选中线条关联交点高亮**：仅在选中线条时突出显示与其他线共用的灰色关联交点（`way:selected > node:connection`，`#b0b0b0` 实心圆），未选中时保持原生极简小点，兼顾画面清爽与交点辨识。
+  - **关联交点灰圆（`z16+` 稳定显示、`z15` 以下隐藏）**：全要素共用连接点（`way > node:connection`）在 `z16–17` 显示 `6.5px`、`z18+` 显示 `7.5px` 灰色实心圆，`z15` 及以下自动隐藏，既绕开 JOSM `way:selected > node` 缓存延迟问题，又保持缩小视图清爽不密集。
   - **高速关键点位标注清晰化**：为收费站（`barrier=toll_booth`）、互通出口（`highway=motorway_junction`）、服务区/停车区（`highway=services` / `rest_area`）添加 `z16+` 高对比度文字 + 纯白厚光晕，并上移 `text-offset-y` 错开高速线与沿线高速路名。
   - **字体与光晕精细化排版**：全图默认使用 `MiSans` 无衬线体（收费站、互通出口、服务区等关键 POI 使用 `MiSans Medium`），高速/主干道及桥隧联合标注使用 `Source Han Serif CN`（思源宋体）区分层次，并将文字白色描边光晕收细至 `1.0 ~ 1.2px`，彻底消除 Windows 下 Java 默认 `Dialog` 混排发虚与光晕过厚问题。
   - 新增三个独立样式开关（`qa_road_brgtun_labels`、`qa_brgtun_name_warn`、`id_selected_nodes`），可在 JOSM 样式面板右键按需开关。
