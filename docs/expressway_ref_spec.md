@@ -33,3 +33,16 @@
   1. v1 配置对 `xizhao_G7611` 使用了黑名单写法（`default_status: "planned_open"`）+ 经纬度矩形框排除（`lat <= 27.85`）；
   2. 西香高速西昌支线（2029 年才通车）同样标为 `ref=G7611` 且从川兴枢纽（`lat 27.933`）向南分叉，矩形框北界少划了 `0.08°`，导致大兴—川兴段被误染绿。
 * **根治**：v2 已全面重构为**白名单拓扑寻路切片 + `default_status="planned_open"` 硬拦截**，实测零经纬度黑名单规则下即可 100% 将西香支线全部识别为 `not_open_yet`（16 ways / ~10.7 km）。
+
+---
+
+## 三、JOSM 高速核查常用查找表达式（实测可用）
+
+| 核查目标 | JOSM 标准模式（`Ctrl+F`） | MapCSS 选择器模式 |
+| :--- | :--- | :--- |
+| **已通高速匝道缺少 `oneway` 标签** | `highway=motorway_link -oneway:` | `way[highway=motorway_link][!oneway]` |
+| **高速主线缺少路名或编号** | `highway=motorway -name: -ref:` | `way[highway=motorway][!name][!ref]` |
+| **残留未改通的在建匝道** | `highway=construction construction=motorway_link` | `way[highway=construction][construction=motorway_link]` |
+| **含“桥/隧道”但缺 `bridge:name`/`tunnel:name`** | `highway=* name~"桥\|隧道" -bridge:name: -tunnel:name:` | `way[highway][name=~"桥\|隧道"][!"bridge:name"][!"tunnel:name"]` |
+
+> **踩坑备忘**：在 JOSM 标准查找模式中，判断“缺少某键”应写 **`-key:`**（末尾带冒号）或 **`-(key=*)`**，不要写裸的 `-key=*`（可能被解析异常导致无匹配结果）。
