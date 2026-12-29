@@ -73,6 +73,12 @@ setting::qa_brgtun_name_warn {
   default: true;
 }
 
+setting::id_selected_nodes {
+  type: boolean;
+  label: tr("iD-style selected way nodes (white = regular, gray = shared/connection)");
+  default: true;
+}
+
 /*********************/
 /* turn restrictions */
 /*********************/
@@ -7090,27 +7096,60 @@ way[area!=yes][layer>=5][tunnel][tunnel!=no]::core_tunnel {
 
 /**************************************************************/
 /* 高速路名 + 桥隧名联合标注与命名核查 (JOSM-assistant 增强)   */
+/* 含按缩放+线段长度智能截断与中长桥隧优雅降级                 */
 /**************************************************************/
 
-/* 标记参与 z15+ 联合标注的道路/铁路（高速、国省道、在建路、及任意带桥隧名的线） */
+/* 标记主线/国省道/带桥隧名的线（z15+ 参与标注） */
 way[highway=motorway][area!=yes],
-way[highway=motorway_link][area!=yes],
 way[highway=trunk][area!=yes],
-way[highway=trunk_link][area!=yes],
 way[highway=primary][area!=yes],
-way[highway=primary_link][area!=yes],
 way[highway=secondary][area!=yes],
 way[highway=construction][area!=yes],
 way[highway][area!=yes]["bridge:name"],
 way[highway][area!=yes]["tunnel:name"],
 way[railway][area!=yes]["bridge:name"],
 way[railway][area!=yes]["tunnel:name"] {
-    set qa_label_target;
+    set qa_label_main;
 }
 
-/* 1) 普通段（无 bridge:name / tunnel:name）：显示 ref + name */
-way|z15-.qa_label_target[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][ref],
-way|z15-.qa_label_target[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][name] {
+/* 匝道类（*_link）天生偏短且弯度大，单独抬高到 z17+ 参与标注 */
+way[highway=motorway_link][area!=yes],
+way[highway=trunk_link][area!=yes],
+way[highway=primary_link][area!=yes] {
+    set qa_label_link;
+}
+
+way|z15-.qa_label_main,
+way|z17-.qa_label_link {
+    set qa_label_active;
+}
+
+/* 按缩放级别 + waylength() 划分长度档位（full=完整联合标注，mid=精简降级，更短=隐藏） */
+way|z15.qa_label_active[eval(waylength() >= 600)]                        { set qa_len_full; }
+way|z15.qa_label_active[eval(waylength() >= 300 && waylength() < 600)]   { set qa_len_mid; }
+
+way|z16.qa_label_active[eval(waylength() >= 300)]                        { set qa_len_full; }
+way|z16.qa_label_active[eval(waylength() >= 150 && waylength() < 300)]   { set qa_len_mid; }
+
+way|z17.qa_label_active[eval(waylength() >= 150)]                        { set qa_len_full; }
+way|z17.qa_label_active[eval(waylength() >= 75 && waylength() < 150)]    { set qa_len_mid; }
+
+way|z18.qa_label_active[eval(waylength() >= 70)]                         { set qa_len_full; }
+way|z18.qa_label_active[eval(waylength() >= 35 && waylength() < 70)]     { set qa_len_mid; }
+
+way|z19-.qa_label_active[eval(waylength() >= 30)]                        { set qa_len_full; }
+way|z19-.qa_label_active[eval(waylength() >= 15 && waylength() < 30)]    { set qa_len_mid; }
+
+/* 过短线段（既不满足 full 也不满足 mid）强制隐藏文字，防止截断和遮挡短线 */
+way.qa_label_active[setting("qa_road_brgtun_labels")]!.qa_len_full!.qa_len_mid,
+way|z18-.qa_label_link[setting("qa_road_brgtun_labels")]!.qa_len_full!.qa_len_mid {
+    text: none;
+}
+
+/* 1) 普通段（无 bridge:name / tunnel:name） */
+/* 够长：显示 ref + name */
+way.qa_label_active.qa_len_full[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][ref],
+way.qa_label_active.qa_len_full[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][name] {
     text: eval(concat(
         cond(has_tag_key("ref"), tag("ref"), ""),
         cond(has_tag_key("ref") && has_tag_key("name"), " ", ""),
@@ -7123,9 +7162,21 @@ way|z15-.qa_label_target[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tun
     text-halo-radius: 1.8;
     font-size: 10;
 }
+/* 中等长：只显 name（无 name 则显 ref） */
+way.qa_label_active.qa_len_mid[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][ref],
+way.qa_label_active.qa_len_mid[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][name] {
+    text: eval(cond(has_tag_key("name"), tag("name"), tag("ref")));
+    text-position: line;
+    text-color: #111111;
+    text-halo-color: #ffffff;
+    text-halo-opacity: 0.95;
+    text-halo-radius: 1.8;
+    font-size: 10;
+}
 
-/* 2) 桥梁段（有 bridge:name）：显示 ref + name | 桥:bridge:name */
-way|z15-.qa_label_target[setting("qa_road_brgtun_labels")]["bridge:name"] {
+/* 2) 桥梁段（有 bridge:name） */
+/* 够长：显示 ref + name | 桥:bridge:name */
+way.qa_label_active.qa_len_full[setting("qa_road_brgtun_labels")]["bridge:name"] {
     text: eval(concat(
         cond(has_tag_key("ref"), tag("ref"), ""),
         cond(has_tag_key("ref") && has_tag_key("name"), " ", ""),
@@ -7140,9 +7191,20 @@ way|z15-.qa_label_target[setting("qa_road_brgtun_labels")]["bridge:name"] {
     text-halo-radius: 2.0;
     font-size: 10;
 }
+/* 中等长：优雅降级，只显 桥:bridge:name */
+way.qa_label_active.qa_len_mid[setting("qa_road_brgtun_labels")]["bridge:name"] {
+    text: eval(concat("桥:", tag("bridge:name")));
+    text-position: line;
+    text-color: #0b2e59;
+    text-halo-color: #ffffff;
+    text-halo-opacity: 0.98;
+    text-halo-radius: 2.0;
+    font-size: 10;
+}
 
-/* 3) 隧道段（有 tunnel:name）：显示 ref + name | 隧:tunnel:name */
-way|z15-.qa_label_target[setting("qa_road_brgtun_labels")]["tunnel:name"] {
+/* 3) 隧道段（有 tunnel:name） */
+/* 够长：显示 ref + name | 隧:tunnel:name */
+way.qa_label_active.qa_len_full[setting("qa_road_brgtun_labels")]["tunnel:name"] {
     text: eval(concat(
         cond(has_tag_key("ref"), tag("ref"), ""),
         cond(has_tag_key("ref") && has_tag_key("name"), " ", ""),
@@ -7157,17 +7219,28 @@ way|z15-.qa_label_target[setting("qa_road_brgtun_labels")]["tunnel:name"] {
     text-halo-radius: 2.0;
     font-size: 10;
 }
+/* 中等长：优雅降级，只显 隧:tunnel:name */
+way.qa_label_active.qa_len_mid[setting("qa_road_brgtun_labels")]["tunnel:name"] {
+    text: eval(concat("隧:", tag("tunnel:name")));
+    text-position: line;
+    text-color: #4a2500;
+    text-halo-color: #fff6e5;
+    text-halo-opacity: 0.98;
+    text-halo-radius: 2.0;
+    font-size: 10;
+}
 
 /* 按缩放分级调整字号 */
-way|z17-18.qa_label_target[setting("qa_road_brgtun_labels")] {
+way|z17-18.qa_label_active[setting("qa_road_brgtun_labels")] {
     font-size: 11;
 }
-way|z19-.qa_label_target[setting("qa_road_brgtun_labels")] {
+way|z19-.qa_label_active[setting("qa_road_brgtun_labels")] {
     font-size: 12;
 }
 
 /* 4) 命名规范核查警示：桥名/隧名误写进 name=* 而缺少 bridge:name / tunnel:name */
-way|z15-[highway][area!=yes][bridge][bridge!=no][!"bridge:name"][name=~/桥/][setting("qa_brgtun_name_warn")] {
+way.qa_label_active.qa_len_full[highway][bridge][bridge!=no][!"bridge:name"][name=~/桥/][setting("qa_brgtun_name_warn")],
+way.qa_label_active.qa_len_mid[highway][bridge][bridge!=no][!"bridge:name"][name=~/桥/][setting("qa_brgtun_name_warn")] {
     text: eval(concat("⚠ ", tag("name"), " [缺bridge:name]"));
     text-position: line;
     text-color: #b00020;
@@ -7177,7 +7250,8 @@ way|z15-[highway][area!=yes][bridge][bridge!=no][!"bridge:name"][name=~/桥/][se
     font-size: 11;
 }
 
-way|z15-[highway][area!=yes][tunnel][tunnel!=no][!"tunnel:name"][name=~/隧道|隧洞/][setting("qa_brgtun_name_warn")] {
+way.qa_label_active.qa_len_full[highway][tunnel][tunnel!=no][!"tunnel:name"][name=~/隧道|隧洞/][setting("qa_brgtun_name_warn")],
+way.qa_label_active.qa_len_mid[highway][tunnel][tunnel!=no][!"tunnel:name"][name=~/隧道|隧洞/][setting("qa_brgtun_name_warn")] {
     text: eval(concat("⚠ ", tag("name"), " [缺tunnel:name]"));
     text-position: line;
     text-color: #b00020;
@@ -7188,7 +7262,8 @@ way|z15-[highway][area!=yes][tunnel][tunnel!=no][!"tunnel:name"][name=~/隧道|�
 }
 
 /* 高速主线既缺 name 又缺 ref */
-way|z15-[highway=motorway][area!=yes][!name][!ref][!"bridge:name"][!"tunnel:name"][setting("qa_brgtun_name_warn")] {
+way.qa_label_active.qa_len_full[highway=motorway][!name][!ref][!"bridge:name"][!"tunnel:name"][setting("qa_brgtun_name_warn")],
+way.qa_label_active.qa_len_mid[highway=motorway][!name][!ref][!"bridge:name"][!"tunnel:name"][setting("qa_brgtun_name_warn")] {
     text: eval("⚠ 高速无路名");
     text-position: line;
     text-color: #b00020;
@@ -7196,4 +7271,48 @@ way|z15-[highway=motorway][area!=yes][!name][!ref][!"bridge:name"][!"tunnel:name
     text-halo-opacity: 1.0;
     text-halo-radius: 2.2;
     font-size: 11;
+}
+
+/* 过短的异常线段（z17+）：精简为单 ⚠ 符号，既提醒不规范又不糊住短线 */
+way|z17-.qa_label_active!.qa_len_full!.qa_len_mid[highway][bridge][bridge!=no][!"bridge:name"][name=~/桥/][setting("qa_brgtun_name_warn")],
+way|z17-.qa_label_active!.qa_len_full!.qa_len_mid[highway][tunnel][tunnel!=no][!"tunnel:name"][name=~/隧道|隧洞/][setting("qa_brgtun_name_warn")],
+way|z17-.qa_label_active!.qa_len_full!.qa_len_mid[highway=motorway][!name][!ref][!"bridge:name"][!"tunnel:name"][setting("qa_brgtun_name_warn")] {
+    text: eval("⚠");
+    text-position: line;
+    text-color: #b00020;
+    text-halo-color: #fff176;
+    text-halo-opacity: 1.0;
+    text-halo-radius: 2.2;
+    font-size: 11;
+}
+
+/**************************************************************/
+/* iD 风格选中线条节点圆点：非关联点=白圆 / 关联交点=灰圆       */
+/**************************************************************/
+
+way:selected > node[setting("id_selected_nodes")] {
+    symbol-shape: circle;
+    symbol-size: 8;
+    symbol-fill-color: #ffffff;
+    symbol-stroke-color: #4d4d4d;
+    symbol-stroke-width: 1.5;
+    major-z-index: 4.96;
+}
+
+way:selected > node:connection[setting("id_selected_nodes")] {
+    symbol-shape: circle;
+    symbol-size: 9;
+    symbol-fill-color: #b0b0b0;
+    symbol-stroke-color: #3a3a3a;
+    symbol-stroke-width: 1.5;
+    major-z-index: 4.97;
+}
+
+node:selected[setting("id_selected_nodes")] {
+    symbol-shape: circle;
+    symbol-size: 9;
+    symbol-fill-color: #ff2b2b;
+    symbol-stroke-color: #ffffff;
+    symbol-stroke-width: 1.5;
+    major-z-index: 4.98;
 }
