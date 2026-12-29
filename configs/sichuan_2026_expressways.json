@@ -42,7 +42,7 @@
       "default_status": "planned_open",
       "default_label": "西昭/都香(G7611): 2027-01-01 0时全线试运行",
       "segment_rules": [
-        {"match_ref": "G7611", "lat_range": [27.00, 27.85], "lon_range": [101.80, 102.50], "status": "not_open_yet", "label": "西香高速(G7611南段在建): 切勿改通！"},
+        {"match_ref": "G7611", "lat_range": [27.00, 27.933], "lon_range": [101.80, 102.40], "status": "not_open_yet", "label": "西香高速及西昌支线(G7611在建): 2029年通车，切勿改通！"},
         {"match_ref": "SW", "lat_range": [27.89, 27.96], "lon_range": [102.18, 102.37], "status": "planned_open", "label": "西昭西昌北段(OSM标为西昌绕城SW): 接小庙枢纽G5"}
       ],
       "anchors": [
