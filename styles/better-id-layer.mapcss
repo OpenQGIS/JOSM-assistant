@@ -7301,3 +7301,46 @@ way:selected > node:connection[setting("id_selected_nodes")] {
 way:selected > node|z-15:connection[setting("id_selected_nodes")] {
     symbol-size: 7.5;
 }
+
+/**************************************************************/
+/* 高速关键点位标注增强：收费站 / 互通出口 / 服务区 / 停车区    */
+/* 加粗高对比度文字 + 纯白厚光晕 + 上移错开高速线与路名         */
+/**************************************************************/
+
+node|z16-[barrier=toll_booth][name],
+area|z16-[barrier=toll_booth][name] {
+    text: auto;
+    text-color: #4a0080;
+    text-halo-color: #ffffff;
+    text-halo-opacity: 1.0;
+    text-halo-radius: 2.2;
+    font-size: 11;
+    font-weight: bold;
+    text-offset-y: -14;
+}
+
+node|z16-[highway=motorway_junction][name],
+node|z16-[highway=motorway_junction][ref] {
+    text: eval(cond(has_tag_key("ref"), concat(cond(has_tag_key("name"), tag("name"), ""), " (", tag("ref"), ")"), tag("name")));
+    text-color: #004d66;
+    text-halo-color: #ffffff;
+    text-halo-opacity: 1.0;
+    text-halo-radius: 2.2;
+    font-size: 11;
+    font-weight: bold;
+    text-offset-y: -14;
+}
+
+node|z16-[highway=services][name],
+area|z16-[highway=services][name],
+node|z16-[highway=rest_area][name],
+area|z16-[highway=rest_area][name] {
+    text: auto;
+    text-color: #8a3b00;
+    text-halo-color: #ffffff;
+    text-halo-opacity: 1.0;
+    text-halo-radius: 2.0;
+    font-size: 11;
+    font-weight: bold;
+    text-offset-y: -13;
+}
