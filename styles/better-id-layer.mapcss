@@ -61,6 +61,18 @@ setting::partial_fill {
   default: true;
 }
 
+setting::qa_road_brgtun_labels {
+  type: boolean;
+  label: tr("Display road ref + name + bridge/tunnel name labels (z15+)");
+  default: true;
+}
+
+setting::qa_brgtun_name_warn {
+  type: boolean;
+  label: tr("Highlight malformed bridge/tunnel names (bridge/tunnel name put in name=*)");
+  default: true;
+}
+
 /*********************/
 /* turn restrictions */
 /*********************/
@@ -7074,4 +7086,114 @@ way.layer_linear[layer>=5] {
 way[area!=yes][layer>=5][bridge][bridge!=no]::core_bridge,
 way[area!=yes][layer>=5][tunnel][tunnel!=no]::core_tunnel {
     major-z-index: 3.66;
+}
+
+/**************************************************************/
+/* 高速路名 + 桥隧名联合标注与命名核查 (JOSM-assistant 增强)   */
+/**************************************************************/
+
+/* 标记参与 z15+ 联合标注的道路/铁路（高速、国省道、在建路、及任意带桥隧名的线） */
+way[highway=motorway][area!=yes],
+way[highway=motorway_link][area!=yes],
+way[highway=trunk][area!=yes],
+way[highway=trunk_link][area!=yes],
+way[highway=primary][area!=yes],
+way[highway=primary_link][area!=yes],
+way[highway=secondary][area!=yes],
+way[highway=construction][area!=yes],
+way[highway][area!=yes]["bridge:name"],
+way[highway][area!=yes]["tunnel:name"],
+way[railway][area!=yes]["bridge:name"],
+way[railway][area!=yes]["tunnel:name"] {
+    set qa_label_target;
+}
+
+/* 1) 普通段（无 bridge:name / tunnel:name）：显示 ref + name */
+way|z15-.qa_label_target[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][ref],
+way|z15-.qa_label_target[setting("qa_road_brgtun_labels")][!"bridge:name"][!"tunnel:name"][name] {
+    text: eval(concat(
+        cond(has_tag_key("ref"), tag("ref"), ""),
+        cond(has_tag_key("ref") && has_tag_key("name"), " ", ""),
+        cond(has_tag_key("name"), tag("name"), "")
+    ));
+    text-position: line;
+    text-color: #111111;
+    text-halo-color: #ffffff;
+    text-halo-opacity: 0.95;
+    text-halo-radius: 1.8;
+    font-size: 10;
+}
+
+/* 2) 桥梁段（有 bridge:name）：显示 ref + name | 桥:bridge:name */
+way|z15-.qa_label_target[setting("qa_road_brgtun_labels")]["bridge:name"] {
+    text: eval(concat(
+        cond(has_tag_key("ref"), tag("ref"), ""),
+        cond(has_tag_key("ref") && has_tag_key("name"), " ", ""),
+        cond(has_tag_key("name"), tag("name"), ""),
+        cond(has_tag_key("ref") || has_tag_key("name"), " | ", ""),
+        "桥:", tag("bridge:name")
+    ));
+    text-position: line;
+    text-color: #0b2e59;
+    text-halo-color: #ffffff;
+    text-halo-opacity: 0.98;
+    text-halo-radius: 2.0;
+    font-size: 10;
+}
+
+/* 3) 隧道段（有 tunnel:name）：显示 ref + name | 隧:tunnel:name */
+way|z15-.qa_label_target[setting("qa_road_brgtun_labels")]["tunnel:name"] {
+    text: eval(concat(
+        cond(has_tag_key("ref"), tag("ref"), ""),
+        cond(has_tag_key("ref") && has_tag_key("name"), " ", ""),
+        cond(has_tag_key("name"), tag("name"), ""),
+        cond(has_tag_key("ref") || has_tag_key("name"), " | ", ""),
+        "隧:", tag("tunnel:name")
+    ));
+    text-position: line;
+    text-color: #4a2500;
+    text-halo-color: #fff6e5;
+    text-halo-opacity: 0.98;
+    text-halo-radius: 2.0;
+    font-size: 10;
+}
+
+/* 按缩放分级调整字号 */
+way|z17-18.qa_label_target[setting("qa_road_brgtun_labels")] {
+    font-size: 11;
+}
+way|z19-.qa_label_target[setting("qa_road_brgtun_labels")] {
+    font-size: 12;
+}
+
+/* 4) 命名规范核查警示：桥名/隧名误写进 name=* 而缺少 bridge:name / tunnel:name */
+way|z15-[highway][area!=yes][bridge][bridge!=no][!"bridge:name"][name=~/桥/][setting("qa_brgtun_name_warn")] {
+    text: eval(concat("⚠ ", tag("name"), " [缺bridge:name]"));
+    text-position: line;
+    text-color: #b00020;
+    text-halo-color: #fff176;
+    text-halo-opacity: 1.0;
+    text-halo-radius: 2.2;
+    font-size: 11;
+}
+
+way|z15-[highway][area!=yes][tunnel][tunnel!=no][!"tunnel:name"][name=~/隧道|隧洞/][setting("qa_brgtun_name_warn")] {
+    text: eval(concat("⚠ ", tag("name"), " [缺tunnel:name]"));
+    text-position: line;
+    text-color: #b00020;
+    text-halo-color: #fff176;
+    text-halo-opacity: 1.0;
+    text-halo-radius: 2.2;
+    font-size: 11;
+}
+
+/* 高速主线既缺 name 又缺 ref */
+way|z15-[highway=motorway][area!=yes][!name][!ref][!"bridge:name"][!"tunnel:name"][setting("qa_brgtun_name_warn")] {
+    text: eval("⚠ 高速无路名");
+    text-position: line;
+    text-color: #b00020;
+    text-halo-color: #fff176;
+    text-halo-opacity: 1.0;
+    text-halo-radius: 2.2;
+    font-size: 11;
 }
