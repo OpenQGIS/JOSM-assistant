@@ -2,9 +2,22 @@
 
 本项目所有重要变更均记录在此文件中。
 
+## [2026-12-29]
+
+### 新增
+- **高速路名 + 桥隧名联合标注与命名核查**（`styles/better-id-layer.mapcss`）：
+  - 在 `z15+` 提前显示高速、国省道、在建路及所有带 `bridge:name` / `tunnel:name` 的道路与铁路联合标注，按实际存在标签动态拼接为 `[ref] 路名`、`[ref] 路名 | 桥:桥名` 或 `[ref] 路名 | 隧:隧名`，并按缩放级别自动调整字号（`z15–16` / `z17–18` / `z19+`）。
+  - 新增不规范桥隧命名即时警示（红字 + 亮黄光晕）：自动标出缺少 `bridge:name` / `tunnel:name` 但 `name` 含“桥/隧道/隧洞”的路段（`⚠ <name> [缺bridge:name]` / `[缺tunnel:name]`），以及既无 `name` 又无 `ref` 的高速主线（`⚠ 高速无路名`）。
+  - 新增两个独立样式开关（`qa_road_brgtun_labels`、`qa_brgtun_name_warn`），可在 JOSM 样式面板右键按需开关。
+
+---
+
 ## [2026-12-28]
 
 ### 新增
+- **Better-iD 本地 Layer 增强版 MapCSS 样式**（`styles/better-id-layer.mapcss`）：
+  - 基于 Better-iD 补全 OSM `layer=-5..+5` 及隐含 `bridge`/`tunnel` 上下盖压控制，将线本体与 `::core_bridge`/`::core_tunnel` 子层映射至 `major-z-index ∈ [2.26, 3.70]` 并关闭非 0 层自带 `casing`，实现多层立交桥梁连同桥边完整压过下层道路且不遮挡节点与标注。
+  - 还原 iD 风格缩放分档比例：桥梁黑边按 `z16+`（`+4`）/ `z15`（`+3`）/ `z-14`（`+2`）收细，并通过 `dashes: 100000, 0` 触发 JOSM 真正的 `CAP_BUTT` 平头端点；隧道改为按缩放分档的虚线外框（`+3` / `+2`），补全 `bridge=boardwalk` 与 `tunnel=flooded`。
 - **高速走廊分级缓冲拉取与分段通车参考层工具**（`filters/expressway_corridor.py`）：
   - 支持主线 `300m` + 互通/收费站 `1000m` 分级缓冲拉取，同步获取出口点（`motorway_junction`）、收费站点（`toll_booth`）、服务区、改移道路与连接线，且仅拉取 `route|restriction|destination_sign|enforcement` 关系头防止拉爆跨省数据。
   - 支持多高速走廊子块 2 路并发拉取、断点续传、按 `(type, id)` 无损去重合并为单一 `*_edit.osm`（解决共线枢纽如宜攀/西昭交汇冲突）。
@@ -12,6 +25,10 @@
 - **JOSM 高速分段通车 MapCSS 样式**（`styles/expressway_open_ref.mapcss`）：支持绿（计划开通）、红虚线（暂未开通勿改）、黄虚线（待公告复核）、蓝（既有已通）高亮带、起止拆线点标注以及多源 POI（收费站/出口/服务区）参考点图标。
 - **多源高速互通 POI 交叉参考查询基础脚本**（`filters/interchange_poi_ref.py`）：支持从 `*_edit.osm` 自动聚类提取高速互通中心点、内置 WGS-84/GCJ-02 迭代反算（亚米级）与 BD-09 转换、支持高德（`AMAP_KEY`）/百度（`BAIDU_AK`）/天地图（`TIANDITU_TK`）可插拔周边查询并输出只读 `*_poi_ref.osm` 与交叉对照 `*_poi_ref.csv`。
 - **范例配置与实测归档**：新增 `configs/sichuan_2026_expressways.json`（四川 2026 年底 5 条通车高速）与 `logs/2026-12-28_sichuan_expressways_workflow.md`。
+
+### 改进与修复
+- **API 密钥隔离加固**（`filters/interchange_poi_ref.py`、`.gitignore`）：支持从仓库外 `D:/JOSM-data/keys.txt` 读取密钥，并在 `.gitignore` 中忽略 `keys.txt` 与 `.env.*`。
+- **西昭高速（G7611）西段参考切分修正**（`configs/sichuan_2026_expressways.json`）：纳入小庙北西南连接线，并将西乡南段标记为 `not_open_yet`。
 
 ---
 
