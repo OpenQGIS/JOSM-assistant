@@ -90,10 +90,12 @@ def build_corridor_query(
   .main;
   .interchanges;
   way(around.main:{main_buffer})["highway"];
+  way(around.main:{main_buffer})["railway"];
   node(around.main:{main_buffer})["highway"~"services|rest_area"];
   way(around.main:{main_buffer})["landuse"="construction"];
   relation(around.main:{main_buffer})["landuse"="construction"];
   way(around.interchanges:{interchange_buffer})["highway"];
+  way(around.interchanges:{interchange_buffer})["railway"];
   way(around.interchanges:{interchange_buffer})["landuse"="construction"];
   relation(around.interchanges:{interchange_buffer})["landuse"="construction"];
   node(around.interchanges:{interchange_buffer})["barrier"="toll_booth"];

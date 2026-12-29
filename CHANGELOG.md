@@ -9,7 +9,7 @@
   - **禁止默认标绿硬拦截**：若走廊配置将 `default_status` 设为 `planned_open`，脚本直接抛出异常中止，强制采用“默认保守（`not_open_yet` / `need_verify`）+ 显式白名单准入”原则。
   - **Dijkstra 拓扑起止点切片**：新增 `open_spans` 配置字段（起止枢纽坐标），沿 OSM 真实高速路网连通图寻路切片，并按三点全距（起点/中点/终点均在 `parallel_km=0.45 km` 内）自动捕获对向平行双幅及分离隧道，天然免疫同编号分叉支线误标（彻底根治西昭 `G7611` 与西香高速西昌支线 `G7611` 在川兴枢纽分叉的误标问题）。
 - **新增防误改工程规范**：新增 `docs/expressway_ref_spec.md`，沉淀高速分段通车参考层六条强制红线（含互通两跳单独扩圈防漏拉外圈匝道规则）与 2026-12-29 复盘。
-- **互通两跳单独扩圈与沿线服务区/在建区补全**（`filters/expressway_corridor.py`）：主线保持轻量 `300m` 缓冲，互通处升级为 `main(250m) -> links1(600m) -> interchanges(1000m)` 两跳扩圈；同步补拉主线及互通范围内的 `highway=services|rest_area`（含主线中途独立服务区点/面）与 `landuse=construction`（在建施工区面/关系）。
+- **互通两跳单独扩圈与沿线铁路/服务区/在建区补全**（`filters/expressway_corridor.py`）：主线保持轻量 `300m` 缓冲，互通处升级为 `main(250m) -> links1(600m) -> interchanges(1000m)` 两跳扩圈；同步补拉主线及互通范围内的 `way["railway"]`（方便检查涉铁跨线桥 `bridge`/`layer` 冲突）、`highway=services|rest_area`（含主线中途独立服务区点/面）与 `landuse=construction`（在建施工区面/关系）。
 
 ### 新增
 - **高速路名 + 桥隧名联合标注与命名核查**（`styles/better-id-layer.mapcss`）：
