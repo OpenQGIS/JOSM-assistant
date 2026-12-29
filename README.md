@@ -17,6 +17,8 @@ JOSM-assistant/
 │   └── expressway_open_ref.mapcss
 ├── configs/                  # 项目级高速走廊配置范例
 │   └── sichuan_2026_expressways.json
+├── docs/                     # 工程规范与防误改红线文档
+│   └── expressway_ref_spec.md
 ├── converters/               # 格式无损互转与逆向合入
 │   ├── pbf_to_osm.py         # .osm.pbf -> .osm (XML)
 │   ├── osm_to_pbf.py         # .osm (XML) -> .osm.pbf

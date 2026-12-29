@@ -1,5 +1,5 @@
 {
-  "title": "四川 2026 年底通车 5 条高速公路 JOSM 一体化数据包",
+  "title": "四川 2026 年底通车 5 条高速公路 JOSM 一体化数据包（白名单拓扑切片版）",
   "output_prefix": "sichuan_2026_all5",
   "corridors": [
     {
@@ -7,15 +7,21 @@
       "label": "1_广绵扩容(G0521)",
       "match_refs": ["G0521"],
       "match_names": ["汉蓉", "广绵"],
-      "default_status": "planned_open",
-      "default_label": "广绵扩容(G0521): 周家河-梓潼 [2026年底]",
-      "auto_endpoints": {
-        "axis": "lat",
-        "start_name": "【广绵北端】周家河枢纽方向",
-        "end_name": "【广绵南端】梓潼衔接点",
-        "type": "open_boundary",
-        "note": "2026年底全线贯通"
-      },
+      "default_status": "not_open_yet",
+      "default_label": "广绵扩容(G0521): 未列入通车白名单(勿改)",
+      "open_spans": [
+        {
+          "label": "广绵扩容(G0521): 周家河-梓潼 [2026年底]",
+          "start": [32.370, 105.961],
+          "end": [31.688, 105.109],
+          "status": "planned_open",
+          "snap_km": 3.5
+        }
+      ],
+      "anchors": [
+        {"name": "【广绵北端】周家河枢纽", "lat": 32.370, "lon": 105.961, "type": "open_boundary", "note": "广绵扩容北端起点，接兰海高速"},
+        {"name": "【广绵南端】梓潼衔接点", "lat": 31.688, "lon": 105.109, "type": "open_boundary", "note": "南接2025年底已通车梓潼-魏城段"}
+      ],
       "chunks": [
         {
           "name": "01a_guangmian_north",
@@ -39,15 +45,27 @@
       "match_refs": ["G7611", "SW"],
       "match_names": ["西昌绕城"],
       "exclude_refs": ["G4216"],
-      "default_status": "planned_open",
-      "default_label": "西昭/都香(G7611): 2027-01-01 0时全线试运行",
-      "segment_rules": [
-        {"match_ref": "G7611", "lat_range": [27.00, 27.933], "lon_range": [101.80, 102.40], "status": "not_open_yet", "label": "西香高速及西昌支线(G7611在建): 2029年通车，切勿改通！"},
-        {"match_ref": "SW", "lat_range": [27.89, 27.96], "lon_range": [102.18, 102.37], "status": "planned_open", "label": "西昭西昌北段(OSM标为西昌绕城SW): 接小庙枢纽G5"}
+      "default_status": "not_open_yet",
+      "default_label": "西香高速及西昌支线(G7611在建): 2029年通车，切勿改通！",
+      "open_spans": [
+        {
+          "label": "西昭/都香(G7611): 小庙枢纽-昭觉-芦稿枢纽 [2027-01-01 0时]",
+          "start": [27.91389, 102.19251],
+          "end": [27.56007, 103.19145],
+          "status": "planned_open",
+          "snap_km": 3.5
+        },
+        {
+          "label": "西昭/都香(G7611): 春江枢纽-川滇界牛栏江口",
+          "start": [27.42340, 103.13087],
+          "end": [27.350, 103.220],
+          "status": "planned_open",
+          "snap_km": 3.0
+        }
       ],
       "anchors": [
         {"name": "【西昭起点】小庙枢纽(接G5)", "lat": 27.91389, "lon": 102.19251, "type": "open_boundary", "note": "西昭高速(G7611东段)西端起点，接G5京昆高速，2027-01-01 0时通车"},
-        {"name": "【勿改】西香高速起点(在建不通)", "lat": 27.71581, "lon": 102.19105, "type": "not_open", "note": "西昌南G7611西段(西香高速)在建中，今年底不通车，切勿误改！"},
+        {"name": "【勿改】西香高速起点(在建不通)", "lat": 27.71581, "lon": 102.19105, "type": "not_open", "note": "西昌南G7611西段(西香高速及西昌支线)在建中，2029年通车，切勿误改！"},
         {"name": "昭觉枢纽(接乐西S7)", "lat": 27.97135, "lon": 102.84118, "type": "open_mid", "note": "西昭高速与乐西高速(S7)交汇枢纽"}
       ],
       "chunks": [
@@ -84,19 +102,47 @@
       "match_refs": ["G4216", "S86"],
       "match_names": ["永善支线", "蓉丽", "宜攀", "沿江"],
       "default_status": "not_open_yet",
-      "default_label": "宜攀未通段C: 其余在建段(勿改)",
-      "segment_rules": [
-        {"match_ref": "S86", "status": "planned_open", "label": "宜攀(S86): 永善支线(卡哈洛大桥)"},
-        {"match_name": "永善", "status": "planned_open", "label": "宜攀(S86): 永善支线(卡哈洛大桥)"},
-        {"lat_range": [28.444, 28.698], "status": "planned_open", "label": "宜攀(G4216)段1: 杨柳坝-双河"},
-        {"lat_range": [28.253, 28.444], "status": "not_open_yet", "label": "宜攀未通段A: 双河-雷波(勿改)"},
-        {"lat_range": [28.108, 28.253], "status": "planned_open", "label": "宜攀(G4216)段2: 雷波-上田坝"},
-        {"lat_range": [27.972, 28.108], "status": "not_open_yet", "label": "宜攀未通段B: 上田坝-卡哈洛(勿改)"},
-        {"lat_range": [27.558, 27.972], "status": "planned_open", "label": "宜攀(G4216)段3: 卡哈洛-芦稿(含金阳)"},
-        {"lat_range": [27.375, 27.425], "lon_range": [102.915, 103.120], "status": "need_verify", "label": "宜攀待复核: 金宁段(对坪-中坝方向)"}
+      "default_label": "宜攀未通段(双河-雷波/上田坝-卡哈洛/白鹤滩-宁南，切勿误改)",
+      "open_spans": [
+        {
+          "label": "宜攀(G4216)段1: 杨柳坝-双河",
+          "start": [28.69301, 103.87831],
+          "end": [28.44592, 103.70117],
+          "status": "planned_open",
+          "snap_km": 2.5
+        },
+        {
+          "label": "宜攀(G4216)段2: 雷波-上田坝",
+          "start": [28.25185, 103.53761],
+          "end": [28.10959, 103.44125],
+          "status": "planned_open",
+          "snap_km": 2.5
+        },
+        {
+          "label": "宜攀(G4216)段3: 卡哈洛-芦稿(含金阳)",
+          "start": [27.97075, 103.48025],
+          "end": [27.56007, 103.19145],
+          "status": "planned_open",
+          "snap_km": 2.5
+        },
+        {
+          "label": "宜攀(S86): 永善支线(卡哈洛大桥)",
+          "start": [27.9680, 103.4810],
+          "end": [27.9620, 103.5100],
+          "status": "planned_open",
+          "snap_km": 2.5
+        },
+        {
+          "label": "宜攀待复核: 金宁段(对坪-中坝方向)",
+          "start": [27.40816, 103.10855],
+          "end": [27.38097, 102.92043],
+          "status": "need_verify",
+          "snap_km": 2.5
+        }
       ],
       "anchors": [
         {"name": "【宜攀起点】杨柳坝枢纽", "lat": 28.69301, "lon": 103.87831, "type": "open_boundary", "note": "宜攀段1(杨柳坝-双河)起点"},
+        {"name": "清平互通/收费站", "lat": 28.57367, "lon": 103.80279, "type": "open_mid", "note": "屏山县清平彝族乡"},
         {"name": "【宜攀拆线】双河互通", "lat": 28.44592, "lon": 103.70117, "type": "open_boundary", "note": "宜攀段1终点；以南至雷波暂未开通"},
         {"name": "【宜攀勿改】汶水互通", "lat": 28.32827, "lon": 103.64396, "type": "not_open", "note": "双河-雷波未贯通段，切勿改通"},
         {"name": "【宜攀拆线】雷波互通", "lat": 28.25185, "lon": 103.53761, "type": "open_boundary", "note": "宜攀段2(雷波-上田坝)起点"},
@@ -136,15 +182,21 @@
       "label": "4_镇广高速(S15)",
       "match_refs": ["S15"],
       "match_names": ["镇广"],
-      "default_status": "planned_open",
-      "default_label": "镇广高速(S15): 通江-平昌白衣 [2026年底]",
-      "auto_endpoints": {
-        "axis": "lat",
-        "start_name": "【镇广北端】通江衔接点",
-        "end_name": "【镇广南端】平昌白衣互通",
-        "type": "open_boundary",
-        "note": "2026年底剩余55km全线贯通"
-      },
+      "default_status": "not_open_yet",
+      "default_label": "镇广高速(S15): 未列入通车白名单(勿改)",
+      "open_spans": [
+        {
+          "label": "镇广高速(S15): 通江-平昌白衣 [2026年底]",
+          "start": [31.860, 107.257],
+          "end": [31.406, 107.119],
+          "status": "planned_open",
+          "snap_km": 3.0
+        }
+      ],
+      "anchors": [
+        {"name": "【镇广北端】通江衔接点", "lat": 31.860, "lon": 107.257, "type": "open_boundary", "note": "2026年底剩余55km北端"},
+        {"name": "【镇广南端】平昌白衣互通", "lat": 31.406, "lon": 107.119, "type": "open_boundary", "note": "南接2025年底已通车白衣-虎城段"}
+      ],
       "chunks": [
         {
           "name": "04_zhenguang_S15",
@@ -161,15 +213,21 @@
       "label": "5_南潼高速(S25)",
       "match_refs": ["S25"],
       "match_names": ["南潼"],
-      "default_status": "planned_open",
-      "default_label": "南潼高速(S25): 顺庆-嘉陵-蓬南 [2026年底]",
-      "auto_endpoints": {
-        "axis": "lat",
-        "start_name": "【南潼北端】顺庆新复乡起点",
-        "end_name": "【南潼南端】蓬南枢纽衔接点",
-        "type": "open_boundary",
-        "note": "2026年底四川境全线贯通（个别涉铁收费站开放情况以通告为准）"
-      },
+      "default_status": "not_open_yet",
+      "default_label": "南潼高速(S25): 未列入通车白名单(勿改)",
+      "open_spans": [
+        {
+          "label": "南潼高速(S25): 顺庆-嘉陵-蓬南 [2026年底]",
+          "start": [30.902, 105.994],
+          "end": [30.439, 105.926],
+          "status": "planned_open",
+          "snap_km": 3.0
+        }
+      ],
+      "anchors": [
+        {"name": "【南潼北端】顺庆新复乡起点", "lat": 30.902, "lon": 105.994, "type": "open_boundary", "note": "2026年底四川境全线贯通北端"},
+        {"name": "【南潼南端】蓬南枢纽衔接点", "lat": 30.439, "lon": 105.926, "type": "open_boundary", "note": "南接2026-01-01已通车蓬南-川渝界段"}
+      ],
       "chunks": [
         {
           "name": "05a_nantong_north",
