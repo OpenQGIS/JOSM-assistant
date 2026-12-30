@@ -82,7 +82,7 @@
   // Collapse / Expand button
   const toggleBtn = document.createElement('button');
   toggleBtn.id = 'osm-split-toggle';
-  toggleBtn.title = '折叠 / 展开高德+百度联动侧栏';
+  toggleBtn.title = '折叠 / 展开分屏侧栏';
   toggleBtn.textContent = '»';
   toggleBtn.addEventListener('click', () => {
     collapsed = !collapsed;

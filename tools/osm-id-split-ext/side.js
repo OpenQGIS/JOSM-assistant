@@ -133,13 +133,9 @@ let lockedToId = true;
 let clickToJump = true;
 let syncing = false;
 
-const VALID_MODES = ['amap_vec', 'amap_sat', 'tx_vec', 'tx_sat', 'bd_vec', 'bd_sat'];
-function isBaiduMode(mode) { return mode.startsWith('bd_'); }
-function modeColor(mode) {
-  if (mode.startsWith('tx_')) return '#2ea043';
-  if (mode.startsWith('bd_')) return '#f85149';
-  return '#388bfd';
-}
+const VALID_PROVS = ['amap', 'tx', 'bd'];
+const VALID_TYPES = ['vec', 'sat'];
+function isBaiduProv(prov) { return prov === 'bd'; }
 
 function openAmapAtWgs(lat, lon) {
   const [gLat, gLon] = wgs84ToGcj02(lat, lon);
@@ -163,13 +159,14 @@ function openBaiduAtWgs(lat, lon, zoom) {
     '_blank'
   );
 }
-function openProviderAtWgs(mode, lat, lon, zoom) {
-  if (mode.startsWith('tx_')) openTencentAtWgs(lat, lon);
-  else if (mode.startsWith('bd_')) openBaiduAtWgs(lat, lon, zoom);
+function openProviderAtWgs(prov, lat, lon, zoom) {
+  if (prov === 'tx') openTencentAtWgs(lat, lon);
+  else if (prov === 'bd') openBaiduAtWgs(lat, lon, zoom);
   else openAmapAtWgs(lat, lon);
 }
 
-function createTileLayer(mode) {
+function createTileLayer(prov, type) {
+  const mode = `${prov}_${type}`;
   if (mode === 'amap_vec') {
     return L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}', { subdomains: ['1','2','3','4'], maxNativeZoom: 18, maxZoom: 21 });
   }
@@ -199,22 +196,38 @@ function createTileLayer(mode) {
 
 function updateLabel() {
   document.getElementById('coordText').textContent =
-    `${currentWgs[0].toFixed(5)}, ${currentWgs[1].toFixed(5)} Z${currentZoom.toFixed(1)}`;
+    `${currentWgs[0].toFixed(5)}, ${currentWgs[1].toFixed(5)} · Z${currentZoom.toFixed(1)}`;
 }
 
-// Reusable pane controller supporting free switching among AMap / Tencent (GCJ-02) and Baidu (BD-09)
-function createPane(id, containerId, dotId, selId, defaultMode, storageKey) {
-  let saved = null;
-  try { saved = localStorage.getItem(storageKey); } catch (_e) {}
-  let mode = VALID_MODES.includes(saved) ? saved : defaultMode;
+// Reusable 4-corner pane controller (top-left provider icons, bottom-left type toggle, top-right web link, bottom-right +/-)
+function createPane(id, paneElId, mapElId, defaultProv, defaultType, storageKey) {
+  let prov = defaultProv;
+  let type = defaultType;
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved && saved.includes('_')) {
+      const [p, t] = saved.split('_');
+      if (VALID_PROVS.includes(p)) prov = p;
+      if (VALID_TYPES.includes(t)) type = t;
+    }
+  } catch (_e) {}
+
   let map = null;
   let layer = null;
   let currentIsBd = null;
 
-  const dotEl = document.getElementById(dotId);
-  const selEl = document.getElementById(selId);
-  selEl.value = mode;
-  dotEl.style.background = modeColor(mode);
+  const paneEl = document.getElementById(paneElId);
+  const provBtns = paneEl.querySelectorAll('.prov-btn');
+  const typeBtns = paneEl.querySelectorAll('.type-btn');
+
+  function refreshButtons() {
+    provBtns.forEach((b) => b.classList.toggle('active', b.dataset.prov === prov));
+    typeBtns.forEach((b) => b.classList.toggle('active', b.dataset.type === type));
+  }
+
+  function saveState() {
+    try { localStorage.setItem(storageKey, `${prov}_${type}`); } catch (_e) {}
+  }
 
   function mountMap() {
     if (map) {
@@ -223,10 +236,10 @@ function createPane(id, containerId, dotId, selId, defaultMode, storageKey) {
       map = null;
       layer = null;
     }
-    const useBd = isBaiduMode(mode);
+    const useBd = isBaiduProv(prov);
     currentIsBd = useBd;
     if (useBd) {
-      map = L.map(containerId, {
+      map = L.map(mapElId, {
         crs: BaiduCRS,
         center: wgs84ToBd09(...currentWgs),
         zoom: Math.min(21 + BD_ZOOM_OFFSET, Math.max(4, currentZoom + BD_ZOOM_OFFSET)),
@@ -234,20 +247,22 @@ function createPane(id, containerId, dotId, selId, defaultMode, storageKey) {
         zoomDelta: 0.5,
         minZoom: 4,
         maxZoom: 21 + BD_ZOOM_OFFSET,
-        zoomControl: true
+        zoomControl: false,
+        attributionControl: false
       });
     } else {
-      map = L.map(containerId, {
+      map = L.map(mapElId, {
         center: wgs84ToGcj02(...currentWgs),
         zoom: Math.min(21, Math.max(3, currentZoom)),
         zoomSnap: 0,
         zoomDelta: 0.5,
         minZoom: 3,
         maxZoom: 21,
-        zoomControl: true
+        zoomControl: false,
+        attributionControl: false
       });
     }
-    layer = createTileLayer(mode).addTo(map);
+    layer = createTileLayer(prov, type).addTo(map);
 
     map.on('move zoom', () => {
       if (syncing) return;
@@ -266,19 +281,20 @@ function createPane(id, containerId, dotId, selId, defaultMode, storageKey) {
       const [wLat, wLon] = currentIsBd
         ? bd09ToWgs84(ev.latlng.lat, ev.latlng.lng)
         : gcj02ToWgs84(ev.latlng.lat, ev.latlng.lng);
-      openProviderAtWgs(mode, wLat, wLon, currentZoom);
+      openProviderAtWgs(prov, wLat, wLon, currentZoom);
     });
   }
 
-  function setMode(nextMode) {
-    if (!VALID_MODES.includes(nextMode)) return;
-    mode = nextMode;
-    try { localStorage.setItem(storageKey, mode); } catch (_e) {}
-    dotEl.style.background = modeColor(mode);
-    const needBd = isBaiduMode(mode);
+  function applySelection(nextProv, nextType) {
+    if (nextProv === prov && nextType === type) return;
+    prov = nextProv;
+    type = nextType;
+    saveState();
+    refreshButtons();
+    const needBd = isBaiduProv(prov);
     if (map && currentIsBd === needBd) {
       if (layer) map.removeLayer(layer);
-      layer = createTileLayer(mode).addTo(map);
+      layer = createTileLayer(prov, type).addTo(map);
     } else {
       syncing = true;
       try { mountMap(); } finally { setTimeout(() => { syncing = false; }, 20); }
@@ -294,19 +310,30 @@ function createPane(id, containerId, dotId, selId, defaultMode, storageKey) {
     }
   }
 
-  selEl.onchange = (e) => setMode(e.target.value);
+  provBtns.forEach((b) => {
+    b.onclick = () => applySelection(b.dataset.prov, type);
+  });
+  typeBtns.forEach((b) => {
+    b.onclick = () => applySelection(prov, b.dataset.type);
+  });
+  paneEl.querySelector('[data-action="web"]').onclick = () => {
+    openProviderAtWgs(prov, currentWgs[0], currentWgs[1], currentZoom);
+  };
+  paneEl.querySelector('[data-action="zoom-in"]').onclick = () => {
+    if (map) map.setZoom(map.getZoom() + 1);
+  };
+  paneEl.querySelector('[data-action="zoom-out"]').onclick = () => {
+    if (map) map.setZoom(map.getZoom() - 1);
+  };
+
+  refreshButtons();
   mountMap();
 
-  return {
-    id,
-    getMode: () => mode,
-    setWgsView,
-    openWeb: () => openProviderAtWgs(mode, currentWgs[0], currentWgs[1], currentZoom)
-  };
+  return { id, setWgsView };
 }
 
-const paneTop = createPane('top', 'mapTop', 'topDot', 'selTop', 'amap_vec', 'osm_split_top_mode');
-const paneBottom = createPane('bottom', 'mapBottom', 'bottomDot', 'selBottom', 'bd_vec', 'osm_split_bottom_mode');
+const paneTop = createPane('top', 'paneTop', 'mapTop', 'amap', 'vec', 'osm_split_top_mode');
+const paneBottom = createPane('bottom', 'paneBottom', 'mapBottom', 'bd', 'vec', 'osm_split_bottom_mode');
 
 function syncBoth(lat, lon, zoom, source) {
   if (syncing) return;
@@ -330,16 +357,12 @@ window.addEventListener('message', (ev) => {
 
 document.getElementById('btnClickJump').onclick = (e) => {
   clickToJump = !clickToJump;
-  e.target.textContent = clickToJump ? '点图跳转:开' : '点图跳转:关';
   e.target.classList.toggle('active', clickToJump);
 };
 document.getElementById('btnLock').onclick = (e) => {
   lockedToId = !lockedToId;
-  e.target.textContent = lockedToId ? '联动:开' : '联动:关';
   e.target.classList.toggle('active', lockedToId);
 };
 document.getElementById('btnSyncBack').onclick = () => {
   window.parent.postMessage({ type: 'SYNC_TO_ID', lat: currentWgs[0], lon: currentWgs[1], zoom: currentZoom }, '*');
 };
-document.getElementById('btnTopWeb').onclick = () => paneTop.openWeb();
-document.getElementById('btnBottomWeb').onclick = () => paneBottom.openWeb();

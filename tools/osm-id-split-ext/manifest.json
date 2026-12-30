@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OSM 分屏对照 (高德/腾讯/百度)",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "description": "在 OpenStreetMap / iD 右侧停靠高德、腾讯、百度同步分屏参考图，支持自由切换底图与点图跳转官网。",
   "content_scripts": [
     {
@@ -17,7 +17,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["side.html", "side.js", "lib/leaflet.js", "lib/leaflet.css"],
+      "resources": ["side.html", "side.js", "lib/leaflet.js", "lib/leaflet.css", "icons/*"],
       "matches": ["https://www.openstreetmap.org/*"]
     }
   ]

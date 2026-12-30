@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <title>高德 + 百度联动侧栏</title>
+  <title>OSM 分屏对照</title>
   <link rel="stylesheet" href="lib/leaflet.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -10,99 +10,184 @@
       width: 100%; height: 100%; overflow: hidden;
       background: #14171c; color: #e6ebf1;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      user-select: none;
     }
     .col { display: flex; flex-direction: column; height: 100vh; }
+
+    /* Top global bar (28px compact) */
     .mini-bar {
-      height: 30px; background: #1c2128; border-bottom: 1px solid #30363d;
+      height: 28px; background: #161b22; border-bottom: 1px solid #30363d;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0 8px; font-size: 11px; flex-shrink: 0; gap: 6px;
+      padding: 0 7px; font-size: 11px; flex-shrink: 0; gap: 6px;
     }
-    .coord { font-family: Consolas, monospace; color: #8b949e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .coord {
+      font-family: Consolas, monospace; font-size: 11px; color: #8b949e;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .bar-actions { display: flex; gap: 4px; flex-shrink: 0; }
     .mini-btn {
-      height: 22px; padding: 0 7px; border-radius: 3px; border: 1px solid #30363d;
-      background: #21262d; color: #e6ebf1; font-size: 11px; cursor: pointer; white-space: nowrap;
+      height: 20px; padding: 0 7px; border-radius: 4px; border: 1px solid #30363d;
+      background: #21262d; color: #8b949e; font-size: 11px; cursor: pointer;
+      white-space: nowrap; transition: all 0.12s ease;
     }
-    .mini-btn:hover { background: #30363d; }
+    .mini-btn:hover { background: #30363d; color: #f0f6fc; }
     .mini-btn.active { background: #1f6feb; border-color: #388bfd; color: #fff; }
 
+    /* Split stack */
     .stack { flex: 1; display: grid; grid-template-rows: 1fr 1fr; gap: 2px; background: #30363d; min-height: 0; }
     .pane { position: relative; background: #0d1117; min-height: 0; }
     .map-box { width: 100%; height: 100%; }
-    .badge {
-      position: absolute; top: 6px; left: 46px; z-index: 800;
-      background: rgba(22, 27, 34, 0.9); border: 1px solid #30363d; border-radius: 4px;
-      padding: 2px 6px; font-size: 11px; font-weight: 600; color: #f0f6fc;
-      display: flex; align-items: center; gap: 5px;
-    }
-    .badge select {
-      background: #0d1117; color: #c9d1d9; border: 1px solid #30363d; border-radius: 3px;
-      font-size: 11px; padding: 0 3px; outline: none; cursor: pointer;
-    }
-    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-    .dot-amap { background: #388bfd; }
-    .dot-baidu { background: #f85149; }
-    .open-ext {
-      position: absolute; top: 6px; right: 6px; z-index: 800;
-      height: 22px; padding: 0 6px; border-radius: 3px; border: 1px solid #30363d;
-      background: rgba(22, 27, 34, 0.88); color: #c9d1d9; font-size: 11px; cursor: pointer;
-    }
-    .open-ext:hover { background: #30363d; color: #fff; }
 
+    /* Unified frosted dark floating pill */
+    .ctrl-pill {
+      position: absolute; z-index: 800;
+      display: flex; align-items: center;
+      background: rgba(22, 27, 34, 0.86);
+      border: 1px solid rgba(240, 246, 252, 0.14);
+      border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(4px);
+    }
+
+    /* Top-left: Provider icon switcher */
+    .provider-bar { top: 7px; left: 7px; padding: 2px; gap: 2px; }
+    .prov-btn {
+      width: 24px; height: 24px; padding: 2px; border-radius: 4px;
+      border: 1.5px solid transparent; background: transparent;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      opacity: 0.5; filter: grayscale(25%); transition: all 0.12s ease;
+    }
+    .prov-btn:hover { opacity: 0.88; filter: none; background: rgba(255, 255, 255, 0.08); }
+    .prov-btn img { width: 18px; height: 18px; border-radius: 3px; display: block; object-fit: contain; }
+    .prov-btn.active { opacity: 1; filter: none; background: rgba(255, 255, 255, 0.14); }
+    .prov-btn.active[data-prov="amap"] { border-color: #388bfd; }
+    .prov-btn.active[data-prov="tx"] { border-color: #2ea043; }
+    .prov-btn.active[data-prov="bd"] { border-color: #f85149; }
+
+    /* Top-right: Open official web map */
+    .web-btn {
+      top: 7px; right: 7px; width: 28px; height: 28px;
+      justify-content: center; cursor: pointer; color: #c9d1d9;
+      transition: all 0.12s ease;
+    }
+    .web-btn:hover { background: rgba(48, 54, 61, 0.95); color: #fff; }
+    .web-btn svg { width: 14px; height: 14px; display: block; }
+
+    /* Bottom-left: Map type segmented switcher (Vector / Satellite) */
+    .type-bar { bottom: 7px; left: 7px; padding: 2px; gap: 2px; }
+    .type-btn {
+      height: 22px; padding: 0 7px; border-radius: 4px; border: none;
+      background: transparent; color: #8b949e; font-size: 11px; cursor: pointer;
+      display: flex; align-items: center; gap: 4px; transition: all 0.12s ease;
+    }
+    .type-btn svg { width: 12px; height: 12px; display: block; flex-shrink: 0; }
+    .type-btn:hover { color: #e6ebf1; background: rgba(255, 255, 255, 0.08); }
+    .type-btn.active { background: #1f6feb; color: #fff; }
+
+    /* Bottom-right: Compact dark +/- zoom control */
+    .zoom-bar {
+      bottom: 7px; right: 7px; flex-direction: column; overflow: hidden;
+    }
+    .zoom-btn {
+      width: 26px; height: 24px; border: none; background: transparent;
+      color: #e6ebf1; font-size: 15px; line-height: 1; font-weight: 500;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: background 0.12s ease;
+    }
+    .zoom-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+    .zoom-btn + .zoom-btn { border-top: 1px solid rgba(240, 246, 252, 0.12); }
+
+    /* Center crosshair */
     .crosshair {
-      position: absolute; top: 50%; left: 50%; width: 22px; height: 22px;
+      position: absolute; top: 50%; left: 50%; width: 18px; height: 18px;
       transform: translate(-50%, -50%); pointer-events: none; z-index: 750;
     }
     .crosshair::before, .crosshair::after {
-      content: ""; position: absolute; background: rgba(255, 45, 85, 0.88);
+      content: ""; position: absolute; background: rgba(255, 45, 85, 0.85);
       box-shadow: 0 0 2px rgba(255, 255, 255, 0.9);
     }
-    .crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
-    .crosshair::after { top: 10px; left: 0; width: 22px; height: 2px; }
+    .crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+    .crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
   </style>
 </head>
 <body>
 <div class="col">
   <div class="mini-bar">
     <span class="coord" id="coordText">等待 OSM 视角...</span>
-    <div style="display:flex;gap:4px">
-      <button class="mini-btn active" id="btnClickJump" title="开启后单击高德/百度地图任意位置直接跳转对应官网查详情">点图跳转:开</button>
-      <button class="mini-btn active" id="btnLock" title="开启后随左侧 OSM/iD 自动同步移动">联动:开</button>
-      <button class="mini-btn" id="btnSyncBack" title="把右侧当前中心点反向同步到左侧 OSM/iD">回同步</button>
+    <div class="bar-actions">
+      <button class="mini-btn active" id="btnClickJump" title="单击地图跳转对应官网">点跳</button>
+      <button class="mini-btn active" id="btnLock" title="跟随左侧 OSM 视角同步">联动</button>
+      <button class="mini-btn" id="btnSyncBack" title="将右侧中心同步回 OSM">回同步</button>
     </div>
   </div>
+
   <div class="stack">
-    <!-- Upper pane: freely switchable among AMap / Tencent / Baidu -->
-    <div class="pane">
-      <div class="badge">
-        <span class="dot dot-amap" id="topDot"></span>
-        <select id="selTop">
-          <option value="amap_vec" selected>高德路网</option>
-          <option value="amap_sat">高德卫星</option>
-          <option value="tx_vec">腾讯路网</option>
-          <option value="tx_sat">腾讯卫星</option>
-          <option value="bd_vec">百度路网</option>
-          <option value="bd_sat">百度卫星</option>
-        </select>
+    <!-- Upper pane -->
+    <div class="pane" id="paneTop">
+      <div class="ctrl-pill provider-bar">
+        <button class="prov-btn" data-prov="amap" title="高德地图"><img src="icons/amap.svg" alt="高德" /></button>
+        <button class="prov-btn" data-prov="tx" title="腾讯地图"><img src="icons/tencent.svg" alt="腾讯" /></button>
+        <button class="prov-btn" data-prov="bd" title="百度地图"><img src="icons/Baidu.svg" alt="百度" /></button>
       </div>
-      <button class="open-ext" id="btnTopWeb">网页</button>
+      <button class="ctrl-pill web-btn" data-action="web" title="在官网打开当前位置">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V10"/>
+          <path d="M9.5 2H14v4.5M14 2 7.5 8.5"/>
+        </svg>
+      </button>
+      <div class="ctrl-pill type-bar">
+        <button class="type-btn" data-type="vec" title="矢量路网">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+            <path d="M1.5 3.5 5.5 2l5 2 4-1.5v10L10.5 14l-5-2-4 1.5v-10Z"/>
+            <path d="M5.5 2v10M10.5 4v10"/>
+          </svg>矢量
+        </button>
+        <button class="type-btn" data-type="sat" title="卫星影像">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+            <circle cx="8" cy="8" r="6"/>
+            <path d="M2.2 8h11.6M8 2a9 9 0 0 1 0 12M8 2a9 9 0 0 0 0 12"/>
+          </svg>卫星
+        </button>
+      </div>
+      <div class="ctrl-pill zoom-bar">
+        <button class="zoom-btn" data-action="zoom-in" title="放大">+</button>
+        <button class="zoom-btn" data-action="zoom-out" title="缩小">−</button>
+      </div>
       <div class="crosshair"></div>
       <div class="map-box" id="mapTop"></div>
     </div>
 
-    <!-- Lower pane: freely switchable among AMap / Tencent / Baidu -->
-    <div class="pane">
-      <div class="badge">
-        <span class="dot dot-baidu" id="bottomDot"></span>
-        <select id="selBottom">
-          <option value="amap_vec">高德路网</option>
-          <option value="amap_sat">高德卫星</option>
-          <option value="tx_vec">腾讯路网</option>
-          <option value="tx_sat">腾讯卫星</option>
-          <option value="bd_vec" selected>百度路网</option>
-          <option value="bd_sat">百度卫星</option>
-        </select>
+    <!-- Lower pane -->
+    <div class="pane" id="paneBottom">
+      <div class="ctrl-pill provider-bar">
+        <button class="prov-btn" data-prov="amap" title="高德地图"><img src="icons/amap.svg" alt="高德" /></button>
+        <button class="prov-btn" data-prov="tx" title="腾讯地图"><img src="icons/tencent.svg" alt="腾讯" /></button>
+        <button class="prov-btn" data-prov="bd" title="百度地图"><img src="icons/Baidu.svg" alt="百度" /></button>
       </div>
-      <button class="open-ext" id="btnBottomWeb">网页</button>
+      <button class="ctrl-pill web-btn" data-action="web" title="在官网打开当前位置">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V10"/>
+          <path d="M9.5 2H14v4.5M14 2 7.5 8.5"/>
+        </svg>
+      </button>
+      <div class="ctrl-pill type-bar">
+        <button class="type-btn" data-type="vec" title="矢量路网">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+            <path d="M1.5 3.5 5.5 2l5 2 4-1.5v10L10.5 14l-5-2-4 1.5v-10Z"/>
+            <path d="M5.5 2v10M10.5 4v10"/>
+          </svg>矢量
+        </button>
+        <button class="type-btn" data-type="sat" title="卫星影像">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+            <circle cx="8" cy="8" r="6"/>
+            <path d="M2.2 8h11.6M8 2a9 9 0 0 1 0 12M8 2a9 9 0 0 0 0 12"/>
+          </svg>卫星
+        </button>
+      </div>
+      <div class="ctrl-pill zoom-bar">
+        <button class="zoom-btn" data-action="zoom-in" title="放大">+</button>
+        <button class="zoom-btn" data-action="zoom-out" title="缩小">−</button>
+      </div>
       <div class="crosshair"></div>
       <div class="map-box" id="mapBottom"></div>
     </div>
