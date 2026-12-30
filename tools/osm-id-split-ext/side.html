@@ -71,33 +71,34 @@
     </div>
   </div>
   <div class="stack">
-    <!-- Upper 1/8: AMap -->
+    <!-- Upper pane: GCJ-02 group (AMap + Tencent, same CRS) -->
     <div class="pane">
       <div class="badge">
-        <span class="dot dot-amap"></span>高德
-        <select id="selAmap">
-          <option value="vec">路网</option>
-          <option value="sat">卫星</option>
+        <span class="dot dot-amap" id="topDot"></span>
+        <select id="selTop">
+          <option value="amap_vec">高德路网</option>
+          <option value="amap_sat">高德卫星</option>
+          <option value="tx_vec">腾讯路网</option>
+          <option value="tx_sat">腾讯卫星</option>
         </select>
       </div>
-      <button class="open-ext" id="btnAmapWeb">网页</button>
+      <button class="open-ext" id="btnTopWeb">网页</button>
       <div class="crosshair"></div>
-      <div class="map-box" id="mapAmap"></div>
+      <div class="map-box" id="mapTop"></div>
     </div>
 
-    <!-- Lower 1/8: Baidu -->
+    <!-- Lower pane: Baidu (BD-09) -->
     <div class="pane">
       <div class="badge">
-        <span class="dot dot-baidu"></span>百度
-        <select id="selBaidu">
-          <option value="bd_vec">路网</option>
-          <option value="bd_sat">卫星</option>
-          <option value="tx_vec">腾讯</option>
+        <span class="dot dot-baidu"></span>
+        <select id="selBottom">
+          <option value="bd_vec">百度路网</option>
+          <option value="bd_sat">百度卫星</option>
         </select>
       </div>
-      <button class="open-ext" id="btnBaiduWeb">网页</button>
+      <button class="open-ext" id="btnBottomWeb">网页</button>
       <div class="crosshair"></div>
-      <div class="map-box" id="mapBaidu"></div>
+      <div class="map-box" id="mapBottom"></div>
     </div>
   </div>
 </div>
