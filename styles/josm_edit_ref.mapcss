@@ -203,11 +203,11 @@ node[ref_poi="services"] {
  * 深紫红=区县外边界，琥珀橙=镇街界(8级)，青蓝=村/社区界(10级)，亮洋红=飞地/内环
  * ============================================================================ */
 
-/* 只读参考边界线的普通折点全部隐藏（彻底消除缩小时满屏黄点毛毛虫） */
+/* 只读参考边界线的普通折点全部隐藏（用透明极小圆覆盖 JOSM 原生默认黄方框） */
 way[ref_boundary] > node!:tagged!:selected,
 way[border_label] > node!:tagged!:selected {
-    symbol-shape: none;
-    symbol-size: 0;
+    symbol-shape: circle;
+    symbol-size: 0.1;
     symbol-fill-opacity: 0;
     symbol-stroke-opacity: 0;
 }

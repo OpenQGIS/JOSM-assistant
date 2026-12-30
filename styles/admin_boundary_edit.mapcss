@@ -19,8 +19,8 @@ relation[boundary=administrative] > way::core_boundary {
 
 way[boundary=administrative] > node|z-15!:tagged!:selected,
 relation[type=boundary] > way > node|z-15!:tagged!:selected {
-    symbol-shape: none;
-    symbol-size: 0;
+    symbol-shape: circle;
+    symbol-size: 0.1;
     symbol-fill-opacity: 0;
     symbol-stroke-opacity: 0;
 }
