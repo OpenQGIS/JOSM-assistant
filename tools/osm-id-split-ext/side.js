@@ -150,10 +150,10 @@ function openTencentAtWgs(lat, lon) {
 }
 function openBaiduAtWgs(lat, lon, zoom) {
   const [bLat, bLon] = wgs84ToBd09(lat, lon);
+  const pt = BaiduProjection.project(L.latLng(bLat, bLon));
   const zBd = Math.min(19, Math.max(10, Math.round((zoom || 16) + BD_ZOOM_OFFSET)));
-  const info = encodeURIComponent(`WGS84: ${lat.toFixed(6)}, ${lon.toFixed(6)}`);
   window.open(
-    `https://map.baidu.com/?latlng=${bLat.toFixed(6)},${bLon.toFixed(6)}&title=OSM%E7%82%B9%E5%87%BB%E4%BD%8D%E7%BD%AE&content=${info}&autoOpen=true&l=${zBd}&josm_z=${zBd}`,
+    `https://map.baidu.com/@${pt.x.toFixed(2)},${pt.y.toFixed(2)},${zBd}z#josm_z=${zBd}`,
     '_blank'
   );
 }

@@ -1,10 +1,12 @@
 (() => {
-  // Only activate when opened by our OSM split-screen extension with ?josm_z=<targetZoom>
-  const params = new URLSearchParams(window.location.search);
-  const rawZ = params.get('josm_z');
-  if (!rawZ) return;
-  const targetZ = Math.min(19, Math.max(12, parseFloat(rawZ)));
+  // Read target zoom from #josm_z=<z> at document_start and strip hash before Baidu SPA boots
+  const mHash = window.location.hash.match(/josm_z=([\d.]+)/);
+  if (!mHash) return;
+  const targetZ = Math.min(19, Math.max(12, parseFloat(mHash[1])));
   if (!Number.isFinite(targetZ)) return;
+  try {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch (_e) {}
 
   let cancelled = false;
   const cancel = () => { cancelled = true; };
