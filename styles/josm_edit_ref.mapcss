@@ -1,0 +1,339 @@
+meta {
+    title: "JOSM 编辑参考统一样式 (JOSM-assistant Edit Ref)";
+    description: "配合各类 *_ref.osm (upload=never locked=true) 使用：支持高速分段通车、多源互通 POI、行政边界（区县/镇街/村界 + 飞地/内环高亮）";
+    version: "2.0";
+    author: "JOSM-assistant";
+}
+
+/* ============================================================================
+ * 专题 1：高速分段通车参考 (*_ref.osm)
+ * 绿色=计划开通段，红色=暂未开通(勿误改)，黄色=待公告复核，蓝色=既有已通车
+ * ============================================================================ */
+
+/* 计划开通段：宽绿色半透明高亮带 */
+way[ref_status="planned_open"] {
+    color: #00CC44;
+    width: 12;
+    opacity: 0.55;
+    casing-color: #006622;
+    casing-width: 1;
+    z-index: 10;
+    text: tag("name");
+    font-size: 13;
+    text-color: #005511;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+}
+
+/* 暂未开通段（警示勿误改）：宽红色半透明虚线高亮带 */
+way[ref_status="not_open_yet"] {
+    color: #EE2222;
+    width: 12;
+    opacity: 0.55;
+    dashes: 14, 8;
+    casing-color: #880000;
+    casing-width: 1;
+    z-index: 10;
+    text: tag("name");
+    font-size: 13;
+    text-color: #AA0000;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+}
+
+/* 待最终通车公告复核段：宽琥珀黄虚线高亮带 */
+way[ref_status="need_verify"] {
+    color: #FFAA00;
+    width: 12;
+    opacity: 0.60;
+    dashes: 8, 6;
+    casing-color: #AA6600;
+    casing-width: 1;
+    z-index: 10;
+    text: tag("name");
+    font-size: 13;
+    text-color: #995500;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+}
+
+/* 既有已通车段（上下文参考）：较细蓝色半透明带 */
+way[ref_status="already_open"] {
+    color: #2288FF;
+    width: 6;
+    opacity: 0.35;
+    z-index: 5;
+}
+
+/* 关键切分点（开通段起止互通，在此拆线） */
+node[ref_pin="open_boundary"] {
+    symbol-shape: circle;
+    symbol-size: 18;
+    symbol-fill-color: #00DD44;
+    symbol-stroke-color: #004411;
+    symbol-stroke-width: 3;
+    z-index: 20;
+    text: tag("name");
+    font-size: 14;
+    font-weight: bold;
+    text-color: #004411;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 3;
+    text-offset-y: -16;
+}
+
+/* 开通段中间互通/收费站 */
+node[ref_pin="open_mid"] {
+    symbol-shape: circle;
+    symbol-size: 13;
+    symbol-fill-color: #66EE88;
+    symbol-stroke-color: #006622;
+    symbol-stroke-width: 2;
+    z-index: 18;
+    text: tag("name");
+    font-size: 12;
+    text-color: #005522;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -14;
+}
+
+/* 暂未开通段互通（警示） */
+node[ref_pin="not_open"] {
+    symbol-shape: triangle;
+    symbol-size: 16;
+    symbol-fill-color: #EE2222;
+    symbol-stroke-color: #660000;
+    symbol-stroke-width: 2;
+    z-index: 19;
+    text: tag("name");
+    font-size: 13;
+    font-weight: bold;
+    text-color: #AA0000;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -15;
+}
+
+/* 待复核边界点 */
+node[ref_pin="verify"] {
+    symbol-shape: square;
+    symbol-size: 16;
+    symbol-fill-color: #FFBB00;
+    symbol-stroke-color: #885500;
+    symbol-stroke-width: 2;
+    z-index: 20;
+    text: tag("name");
+    font-size: 13;
+    font-weight: bold;
+    text-color: #884400;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -15;
+}
+
+/* 既有已通车参考互通 */
+node[ref_pin="already_open"] {
+    symbol-shape: circle;
+    symbol-size: 10;
+    symbol-fill-color: #3399FF;
+    symbol-stroke-color: #004488;
+    symbol-stroke-width: 1.5;
+    z-index: 15;
+    text: tag("name");
+    font-size: 11;
+    text-color: #004488;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -12;
+}
+
+/* ============================================================================
+ * 专题 2：多源互通 POI 交叉参考点 (*_poi_ref.osm)
+ * ============================================================================ */
+
+node[ref_poi="toll_booth"] {
+    symbol-shape: pentagon;
+    symbol-size: 15;
+    symbol-fill-color: #9933FF;
+    symbol-stroke-color: #FFFFFF;
+    symbol-stroke-width: 2;
+    z-index: 22;
+    text: tag("name");
+    font-size: 12;
+    font-weight: bold;
+    text-color: #5500AA;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -14;
+}
+
+node[ref_poi="exit"] {
+    symbol-shape: triangle;
+    symbol-size: 14;
+    symbol-fill-color: #00AAAA;
+    symbol-stroke-color: #FFFFFF;
+    symbol-stroke-width: 2;
+    z-index: 21;
+    text: tag("name");
+    font-size: 12;
+    text-color: #006666;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -14;
+}
+
+node[ref_poi="services"] {
+    symbol-shape: square;
+    symbol-size: 13;
+    symbol-fill-color: #FF6600;
+    symbol-stroke-color: #FFFFFF;
+    symbol-stroke-width: 2;
+    z-index: 21;
+    text: tag("name");
+    font-size: 11;
+    text-color: #AA4400;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -13;
+}
+
+/* ============================================================================
+ * 专题 3：行政边界细化参考 (*_boundary_ref.osm)
+ * 深紫红=区县外边界，琥珀橙=镇街界(8级)，青蓝=村/社区界(10级)，亮洋红=飞地/内环
+ * ============================================================================ */
+
+/* 区县外边界（admin_level=6 / 接边省界处注意保留 OSM 4级） */
+way[ref_boundary="district_outer"] {
+    color: #991155;
+    width: 6;
+    opacity: 0.70;
+    dashes: 14, 6;
+    casing-color: #FFFFFF;
+    casing-width: 1;
+    casing-opacity: 0.55;
+    z-index: 12;
+    text: tag("name");
+    font-size: 12;
+    font-weight: bold;
+    text-color: #770044;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+}
+
+/* 镇街界（admin_level=8） */
+way[ref_boundary="town"] {
+    color: #FF7700;
+    width: 5;
+    opacity: 0.75;
+    casing-color: #663300;
+    casing-width: 1;
+    casing-opacity: 0.50;
+    z-index: 11;
+    text: tag("name");
+    font-size: 12;
+    font-weight: bold;
+    text-color: #994400;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+}
+
+/* 村 / 社区界（admin_level=10） */
+way[ref_boundary="village"] {
+    color: #0099CC;
+    width: 3;
+    opacity: 0.65;
+    dashes: 8, 5;
+    z-index: 9;
+    text: tag("name");
+    font-size: 11;
+    text-color: #005577;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+}
+
+/* 飞地 / 内环边界（高优先级醒目洋红双色描边点划线） */
+way[ref_boundary="enclave"] {
+    color: #FF00AA;
+    width: 5;
+    opacity: 0.88;
+    dashes: 10, 4, 3, 4;
+    casing-color: #FFEE00;
+    casing-width: 2;
+    casing-opacity: 0.80;
+    z-index: 15;
+    text: tag("name");
+    font-size: 12;
+    font-weight: bold;
+    text-color: #AA0066;
+    text-halo-color: #FFFFAA;
+    text-halo-radius: 2.5;
+}
+
+/* 飞地 / 内环中心提示点（菱形高亮） */
+node[ref_boundary_pin="enclave"] {
+    symbol-shape: diamond;
+    symbol-size: 16;
+    symbol-fill-color: #FF00AA;
+    symbol-stroke-color: #FFEE00;
+    symbol-stroke-width: 2.5;
+    z-index: 25;
+    text: tag("name");
+    font-size: 13;
+    font-weight: bold;
+    text-color: #990066;
+    text-halo-color: #FFFFCC;
+    text-halo-radius: 3;
+    text-offset-y: -15;
+}
+
+/* 镇街名称质心底标（轻量无大图标，不遮挡影像） */
+node[ref_boundary_pin="town"] {
+    symbol-shape: circle;
+    symbol-size: 5;
+    symbol-fill-color: #FF7700;
+    symbol-stroke-color: #FFFFFF;
+    symbol-stroke-width: 1;
+    z-index: 16;
+    text: tag("name");
+    font-size: 14;
+    font-weight: bold;
+    text-color: #AA4400;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 3;
+    text-offset-y: -10;
+}
+
+/* 村 / 社区名称质心底标 */
+node[ref_boundary_pin="village"] {
+    symbol-shape: circle;
+    symbol-size: 4;
+    symbol-fill-color: #0099CC;
+    symbol-stroke-color: #FFFFFF;
+    symbol-stroke-width: 1;
+    z-index: 14;
+    text: tag("name");
+    font-size: 11;
+    text-color: #005577;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+    text-offset-y: -9;
+}
+
+/* 三交点 / 多界交汇点（提示在 OSM 边界上按 P 打断位置） */
+node[ref_boundary_pin="junction"] {
+    symbol-shape: circle;
+    symbol-size: 9;
+    symbol-fill-color: #FFFFFF;
+    symbol-stroke-color: #CC3300;
+    symbol-stroke-width: 2;
+    z-index: 18;
+}
+
+/* 纯净 GeoJSON 边界底图线（普通细绿线，与 Better iD 行政界及 ref 高亮带明确区分） */
+way[border_label][!boundary][!ref_boundary] {
+    color: #00BB55;
+    width: 2;
+    opacity: 0.9;
+    z-index: 6;
+}
