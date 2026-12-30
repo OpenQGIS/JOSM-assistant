@@ -71,15 +71,17 @@
     </div>
   </div>
   <div class="stack">
-    <!-- Upper pane: GCJ-02 group (AMap + Tencent, same CRS) -->
+    <!-- Upper pane: freely switchable among AMap / Tencent / Baidu -->
     <div class="pane">
       <div class="badge">
         <span class="dot dot-amap" id="topDot"></span>
         <select id="selTop">
-          <option value="amap_vec">高德路网</option>
+          <option value="amap_vec" selected>高德路网</option>
           <option value="amap_sat">高德卫星</option>
           <option value="tx_vec">腾讯路网</option>
           <option value="tx_sat">腾讯卫星</option>
+          <option value="bd_vec">百度路网</option>
+          <option value="bd_sat">百度卫星</option>
         </select>
       </div>
       <button class="open-ext" id="btnTopWeb">网页</button>
@@ -87,12 +89,16 @@
       <div class="map-box" id="mapTop"></div>
     </div>
 
-    <!-- Lower pane: Baidu (BD-09) -->
+    <!-- Lower pane: freely switchable among AMap / Tencent / Baidu -->
     <div class="pane">
       <div class="badge">
-        <span class="dot dot-baidu"></span>
+        <span class="dot dot-baidu" id="bottomDot"></span>
         <select id="selBottom">
-          <option value="bd_vec">百度路网</option>
+          <option value="amap_vec">高德路网</option>
+          <option value="amap_sat">高德卫星</option>
+          <option value="tx_vec">腾讯路网</option>
+          <option value="tx_sat">腾讯卫星</option>
+          <option value="bd_vec" selected>百度路网</option>
           <option value="bd_sat">百度卫星</option>
         </select>
       </div>
