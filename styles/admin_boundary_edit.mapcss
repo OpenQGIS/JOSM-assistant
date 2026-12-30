@@ -1,8 +1,19 @@
 meta {
     title: "行政边界编辑样式 (Admin Boundary Edit)";
-    description: "用于正式 OSM 编辑层与纯线 GeoJSON：按区县(<=6)/镇街(8)/村界(10)三档分色，并对未加入任何 type=boundary 关系的孤立边界线高亮警示";
-    version: "1.0";
+    description: "用于正式 OSM 编辑层与纯线 GeoJSON：省/市/区县用高对比实线，镇/村用长虚线，放大自动显示 等级|名称-名称，并高亮未入关系的孤立边界线";
+    version: "2.0";
     author: "JOSM-assistant";
+}
+
+/* ============================================================================
+ * 0. 屏蔽 better-id-layer.mapcss 的 ::core_boundary 蓝白底线，防止重影串色
+ * ============================================================================ */
+way[boundary=administrative]::core_boundary,
+relation[boundary=administrative] > way::core_boundary {
+    opacity: 0;
+    casing-opacity: 0;
+    width: 0;
+    casing-width: 0;
 }
 
 /* ============================================================================
@@ -13,61 +24,156 @@ relation[type=boundary] > way {
 }
 
 /* ============================================================================
- * 2. 按行政级别三档渲染（顺序 10 -> 8 -> <=6，确保共边始终按最高级别显示）
- *    同时兼容：标签写在 way 自身，或仅写在父 relation[type=boundary] 上
+ * 2. 按行政级别渲染（顺序 10 -> 8 -> 6 -> 5 -> 4，确保共边始终按最高级别显示）
+ *    省/市/区县：高对比实线 + 白底描边
+ *    镇/村：长段虚线 + 白底描边
  * ============================================================================ */
 
-/* 档位 3：村 / 社区界 (admin_level=10) —— 青蓝细虚线 */
+/* 10 级：村 / 社区界 —— 亮青蓝长虚线 + 白边 */
 way[boundary=administrative][admin_level=10],
 relation[type=boundary][admin_level=10] > way {
-    color: #00A896;
-    width: 2.5;
-    dashes: 6, 4;
+    color: #00B8D4;
+    width: 3;
+    dashes: 14, 7;
+    casing-color: #FFFFFF;
+    casing-width: 1;
+    casing-opacity: 0.85;
     z-index: 12;
 }
 
-/* 档位 2：镇 / 街道界 (admin_level=8) —— 亮橙中等实线 */
+/* 8 级：镇 / 街道界 —— 亮橙色长虚线 + 白边 */
 way[boundary=administrative][admin_level=8],
 relation[type=boundary][admin_level=8] > way {
     color: #FF7700;
-    width: 3.5;
-    dashes: none;
+    width: 4;
+    dashes: 20, 8;
+    casing-color: #FFFFFF;
+    casing-width: 1.5;
+    casing-opacity: 0.90;
     z-index: 13;
 }
 
-/* 档位 1：区县 / 地市 / 省界 (admin_level=6 / 5 / 4) —— 深紫红粗长虚线 */
+/* 6 级：区 / 县界 —— 鲜红色实线 + 白边 */
 way[boundary=administrative][admin_level=6],
-relation[type=boundary][admin_level=6] > way,
-way[boundary=administrative][admin_level=5],
-relation[type=boundary][admin_level=5] > way,
-way[boundary=administrative][admin_level=4],
-relation[type=boundary][admin_level=4] > way {
-    color: #B01060;
+relation[type=boundary][admin_level=6] > way {
+    color: #E51C55;
     width: 5;
-    dashes: 14, 5;
+    dashes: none;
+    casing-color: #FFFFFF;
+    casing-width: 1.5;
+    casing-opacity: 0.92;
     z-index: 14;
 }
+
+/* 5 级：地级市界 —— 深紫色实线 + 白边 */
+way[boundary=administrative][admin_level=5],
+relation[type=boundary][admin_level=5] > way {
+    color: #8E24AA;
+    width: 5.5;
+    dashes: none;
+    casing-color: #FFFFFF;
+    casing-width: 1.5;
+    casing-opacity: 0.92;
+    z-index: 15;
+}
+
+/* 4 级：省 / 直辖市界 —— 深靛紫粗实线 + 厚白边 */
+way[boundary=administrative][admin_level=4],
+relation[type=boundary][admin_level=4] > way {
+    color: #4A148C;
+    width: 6.5;
+    dashes: none;
+    casing-color: #FFFFFF;
+    casing-width: 2;
+    casing-opacity: 0.95;
+    z-index: 16;
+}
+
+/* ============================================================================
+ * 3. 放大后沿线动态显示 等级|名称-名称（实时读取父 relation 的 name）
+ *    同样按 10 -> 8 -> 6 -> 5 -> 4 顺序，共边自动仅显示最高级别名称
+ * ============================================================================ */
+
+relation[type=boundary][admin_level=10] > way|z15- {
+    text: eval(concat("10|", join_list("-", parent_tags("name"))));
+    font-size: 11;
+    font-weight: bold;
+    text-color: #006978;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2.5;
+    text-offset-y: -2;
+}
+
+relation[type=boundary][admin_level=8] > way|z14- {
+    text: eval(concat("8|", join_list("-", parent_tags("name"))));
+    font-size: 12;
+    font-weight: bold;
+    text-color: #B34700;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 3;
+    text-offset-y: -2;
+}
+
+relation[type=boundary][admin_level=6] > way|z13- {
+    text: eval(concat("6|", join_list("-", parent_tags("name"))));
+    font-size: 13;
+    font-weight: bold;
+    text-color: #AD1457;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 3;
+    text-offset-y: -2;
+}
+
+relation[type=boundary][admin_level=5] > way|z13- {
+    text: eval(concat("5|", join_list("-", parent_tags("name"))));
+    font-size: 13;
+    font-weight: bold;
+    text-color: #6A1B9A;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 3;
+    text-offset-y: -2;
+}
+
+relation[type=boundary][admin_level=4] > way|z12- {
+    text: eval(concat("4|", join_list("-", parent_tags("name"))));
+    font-size: 14;
+    font-weight: bold;
+    text-color: #311B92;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 3.5;
+    text-offset-y: -2;
+}
+
+/* ============================================================================
+ * 4. 未入关系的孤立边界线 / 纯线 GeoJSON 特殊警示（加入关系后自动消失）
+ * ============================================================================ */
 
 /* 兜底：标了 boundary=administrative 但未写 admin_level 且未入关系的线 */
 way[boundary=administrative][!admin_level]!.in_boundary_rel {
     color: #EE2222;
-    width: 3;
-    z-index: 13;
+    width: 3.5;
+    z-index: 15;
 }
 
-/* ============================================================================
- * 3. 未入关系的孤立边界线特殊警示（加入任一 type=boundary 关系后自动消失）
- * ============================================================================ */
 way[boundary=administrative]!.in_boundary_rel {
     casing-color: #FFEE00;
     casing-width: 4;
-    casing-opacity: 0.90;
-    casing-dashes: 8, 4;
-    z-index: 16;
-    text: eval(cond(has_tag_key("border_label"), concat("⚠未入关系 ", tag("border_label")), "⚠未入关系"));
+    casing-opacity: 0.92;
+    casing-dashes: 10, 5;
+    z-index: 18;
+}
+
+way[boundary=administrative]!.in_boundary_rel|z14- {
+    text: eval(
+        cond(
+            has_tag_key("border_label"),
+            concat("⚠", cond(has_tag_key("admin_level"), tag("admin_level"), "?"), "|", tag("border_label")),
+            concat("⚠未入关系", cond(has_tag_key("admin_level"), concat("(", tag("admin_level"), ")"), ""))
+        )
+    );
     font-size: 12;
     font-weight: bold;
     text-color: #CC0000;
     text-halo-color: #FFFFAA;
-    text-halo-radius: 2.5;
+    text-halo-radius: 3;
 }
