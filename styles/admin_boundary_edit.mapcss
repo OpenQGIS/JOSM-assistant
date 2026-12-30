@@ -6,9 +6,13 @@ meta {
 }
 
 /* ============================================================================
- * 0. 屏蔽 better-id-layer.mapcss 的 ::core_boundary 蓝白底线，防止重影串色
- *    并在缩小时（z15 及以下）隐藏边界线上的普通未选中折点（彻底消除满屏黄点）
+ * 0. 关闭 JOSM 原生大黄方框（与 better-id-layer.mapcss 保持一致），
+ *    屏蔽 ::core_boundary 蓝白底线，并在 z15 及以下隐藏普通边界折点
  * ============================================================================ */
+canvas {
+    default-points: false;
+}
+
 way[boundary=administrative]::core_boundary,
 relation[boundary=administrative] > way::core_boundary {
     opacity: 0;
@@ -19,10 +23,16 @@ relation[boundary=administrative] > way::core_boundary {
 
 way[boundary=administrative] > node|z-15!:tagged!:selected,
 relation[type=boundary] > way > node|z-15!:tagged!:selected {
-    symbol-shape: circle;
-    symbol-size: 0.1;
-    symbol-fill-opacity: 0;
-    symbol-stroke-opacity: 0;
+    symbol-shape: none;
+}
+
+way[boundary=administrative] > node|z16-!:tagged!:selected,
+relation[type=boundary] > way > node|z16-!:tagged!:selected {
+    symbol-shape: square;
+    symbol-size: 3;
+    symbol-fill-color: #FFFFFF;
+    symbol-stroke-color: #555555;
+    symbol-stroke-width: 1;
 }
 
 /* ============================================================================

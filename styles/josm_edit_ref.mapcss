@@ -203,13 +203,14 @@ node[ref_poi="services"] {
  * 深紫红=区县外边界，琥珀橙=镇街界(8级)，青蓝=村/社区界(10级)，亮洋红=飞地/内环
  * ============================================================================ */
 
-/* 只读参考边界线的普通折点全部隐藏（用透明极小圆覆盖 JOSM 原生默认黄方框） */
+/* 只读参考边界线的普通折点全部隐藏（配合 canvas default-points: false 彻底消除黄方框） */
+canvas {
+    default-points: false;
+}
+
 way[ref_boundary] > node!:tagged!:selected,
 way[border_label] > node!:tagged!:selected {
-    symbol-shape: circle;
-    symbol-size: 0.1;
-    symbol-fill-opacity: 0;
-    symbol-stroke-opacity: 0;
+    symbol-shape: none;
 }
 
 /* 区县外边界（admin_level=6 / 接边省界处注意保留 OSM 4级） */
