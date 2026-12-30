@@ -50,15 +50,15 @@
     }
 
     /* Top-left: Provider icon switcher */
-    .provider-bar { top: 7px; left: 7px; padding: 2px; gap: 2px; }
+    .provider-bar { top: 7px; left: 7px; padding: 3px; gap: 3px; }
     .prov-btn {
-      width: 24px; height: 24px; padding: 2px; border-radius: 4px;
+      width: 32px; height: 32px; padding: 3px; border-radius: 5px;
       border: 1.5px solid transparent; background: transparent;
       cursor: pointer; display: flex; align-items: center; justify-content: center;
       opacity: 0.5; filter: grayscale(25%); transition: all 0.12s ease;
     }
     .prov-btn:hover { opacity: 0.88; filter: none; background: rgba(255, 255, 255, 0.08); }
-    .prov-btn img { width: 18px; height: 18px; border-radius: 3px; display: block; object-fit: contain; }
+    .prov-btn img { width: 24px; height: 24px; border-radius: 4px; display: block; object-fit: contain; }
     .prov-btn.active { opacity: 1; filter: none; background: rgba(255, 255, 255, 0.14); }
     .prov-btn.active[data-prov="amap"] { border-color: #388bfd; }
     .prov-btn.active[data-prov="tx"] { border-color: #2ea043; }
