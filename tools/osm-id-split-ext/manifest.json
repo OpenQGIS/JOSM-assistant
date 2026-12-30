@@ -1,12 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "OSM 三窗分屏联动 (左3/4 OSM/iD + 右上高德官网 + 右下百度官网)",
-  "version": "2.0.0",
-  "description": "兼容 openstreetmap.org 浏览页与原生 iD 编辑页：一键将屏幕平铺为左3/4 OSM + 右上1/8原版高德官网 + 右下1/8原版百度官网，支持自动纠偏与视角同步。",
-  "permissions": ["tabs"],
-  "background": {
-    "service_worker": "background.js"
-  },
+  "name": "OSM 三联分屏联动 (左3/4 OSM/iD + 右上高德 + 右下百度)",
+  "version": "2.1.0",
+  "description": "兼容 openstreetmap.org 浏览页与原生 iD 编辑页：右侧停靠纯净高德(GCJ-02)+百度(BD-09)实时同步参考窗，点击地图任意位置直接跳转对应官网查详情/街景。",
   "content_scripts": [
     {
       "matches": ["https://www.openstreetmap.org/*"],
@@ -14,12 +10,10 @@
       "run_at": "document_idle"
     }
   ],
-  "commands": {
-    "sync-views": {
-      "suggested_key": {
-        "default": "Alt+S"
-      },
-      "description": "同步当前 OSM 视角到右上高德和右下百度小窗"
+  "web_accessible_resources": [
+    {
+      "resources": ["side.html", "side.js", "lib/leaflet.js", "lib/leaflet.css"],
+      "matches": ["https://www.openstreetmap.org/*"]
     }
-  }
+  ]
 }

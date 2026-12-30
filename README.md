@@ -21,7 +21,7 @@ JOSM-assistant/
 │   └── expressway_ref_spec.md
 ├── tools/                    # 本地可视化辅助工作台与浏览器扩展
 │   ├── interchange_workbench.html  # OSM / 高德 / 百度三联同步视角核对工作台（自动纠偏，免Key双击即用）
-│   └── osm-id-split-ext/           # Chrome/Edge 扩展 v2：左3/4 OSM/iD + 右上1/8原版高德官网 + 右下1/8原版百度官网分屏联动
+│   └── osm-id-split-ext/           # Chrome/Edge 扩展 v2.1：左3/4 OSM/iD + 右上纯净高德 + 右下纯净百度实时联动（单击地图跳转官网）
 ├── converters/               # 格式无损互转与逆向合入
 │   ├── pbf_to_osm.py         # .osm.pbf -> .osm (XML)
 │   ├── osm_to_pbf.py         # .osm (XML) -> .osm.pbf

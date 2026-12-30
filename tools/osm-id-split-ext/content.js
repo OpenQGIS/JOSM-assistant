@@ -1,126 +1,156 @@
 (() => {
-  if (window.__OSM_SPLIT_V2__) return;
-  window.__OSM_SPLIT_V2__ = true;
+  if (window.__OSM_ID_SPLIT_INSTALLED__) return;
+  window.__OSM_ID_SPLIT_INSTALLED__ = true;
 
-  let autoFollow = false;
-  let lastKey = '';
-  let debounceTimer = null;
+  const PANEL_WIDTH_PCT = 25; // Left 75% (3/4) native iD, Right 25% (upper 1/8 AMap + lower 1/8 Baidu)
+  let collapsed = false;
 
-  function parseMapHash(str) {
-    if (!str) return null;
-    const m = str.match(/map=([\d.]+)\/([-\d.]+)\/([-\d.]+)/);
-    if (!m) return null;
-    return { zoom: parseFloat(m[1]), lat: parseFloat(m[2]), lon: parseFloat(m[3]) };
-  }
-
-  function getCurrentView() {
-    let v = parseMapHash(window.location.hash) || parseMapHash(window.location.href);
-    if (!v) {
-      const idFrame = document.querySelector('iframe#id-embed, iframe.id-embed, #content iframe');
-      if (idFrame) {
-        try { v = parseMapHash(idFrame.contentWindow.location.hash); } catch (_e) {}
-      }
+  // Inject layout CSS so native iD occupies left 75% cleanly
+  const style = document.createElement('style');
+  style.textContent = `
+    body.osm-split-active {
+      overflow: hidden !important;
     }
-    return v;
-  }
+    body.osm-split-active #content,
+    body.osm-split-active #id-embed,
+    body.osm-split-active iframe.id-embed,
+    body.osm-split-active header.closed {
+      width: calc(100vw - ${PANEL_WIDTH_PCT}vw) !important;
+      max-width: calc(100vw - ${PANEL_WIDTH_PCT}vw) !important;
+      transition: width 0.15s ease;
+    }
+    body.osm-split-collapsed #content,
+    body.osm-split-collapsed #id-embed,
+    body.osm-split-collapsed iframe.id-embed,
+    body.osm-split-collapsed header.closed {
+      width: 100vw !important;
+      max-width: 100vw !important;
+    }
+    #osm-split-dock {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: ${PANEL_WIDTH_PCT}vw;
+      height: 100vh;
+      z-index: 2147483000;
+      border: none;
+      border-left: 2px solid #30363d;
+      background: #14171c;
+      transition: transform 0.15s ease;
+      box-shadow: -3px 0 12px rgba(0,0,0,0.35);
+    }
+    body.osm-split-collapsed #osm-split-dock {
+      transform: translateX(100%);
+    }
+    #osm-split-toggle {
+      position: fixed;
+      top: 50%;
+      right: ${PANEL_WIDTH_PCT}vw;
+      transform: translateY(-50%);
+      z-index: 2147483001;
+      width: 20px;
+      height: 54px;
+      background: #1c2128;
+      color: #f0f6fc;
+      border: 1px solid #30363d;
+      border-right: none;
+      border-radius: 6px 0 0 6px;
+      cursor: pointer;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: -2px 0 6px rgba(0,0,0,0.3);
+      transition: right 0.15s ease;
+    }
+    #osm-split-toggle:hover {
+      background: #30363d;
+    }
+    body.osm-split-collapsed #osm-split-toggle {
+      right: 0;
+    }
+  `;
+  document.head.appendChild(style);
+  document.body.classList.add('osm-split-active');
 
-  function getScreenMetrics() {
+  // Create right-side dock iframe loading extension's own side.html (completely bypasses OSM CSP)
+  const dock = document.createElement('iframe');
+  dock.id = 'osm-split-dock';
+  dock.src = chrome.runtime.getURL('side.html');
+  document.body.appendChild(dock);
+
+  // Collapse / Expand button
+  const toggleBtn = document.createElement('button');
+  toggleBtn.id = 'osm-split-toggle';
+  toggleBtn.title = '折叠 / 展开高德+百度联动侧栏';
+  toggleBtn.textContent = '»';
+  toggleBtn.addEventListener('click', () => {
+    collapsed = !collapsed;
+    document.body.classList.toggle('osm-split-collapsed', collapsed);
+    toggleBtn.textContent = collapsed ? '«' : '»';
+    // Trigger window resize so native iD canvas recalculates immediately
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 180);
+  });
+  document.body.appendChild(toggleBtn);
+
+  // Parse #map=zoom/lat/lon from URL hash (supports both outer page hash and inner iD iframe hash)
+  let lastKey = '';
+  function parseMapHash(hashStr) {
+    if (!hashStr) return null;
+    const m = hashStr.match(/map=([\d.]+)\/([-\d.]+)\/([-\d.]+)/);
+    if (!m) return null;
     return {
-      availLeft: window.screen.availLeft || 0,
-      availTop: window.screen.availTop || 0,
-      availWidth: window.screen.availWidth || window.screen.width || 1920,
-      availHeight: window.screen.availHeight || window.screen.height || 1040,
+      zoom: parseFloat(m[1]),
+      lat: parseFloat(m[2]),
+      lon: parseFloat(m[3]),
     };
   }
 
-  // Inject compact floating toolbar pill on top-right (non-intrusive, works on both OSM browse & iD edit pages)
-  const bar = document.createElement('div');
-  bar.id = 'osm-split-v2-bar';
-  bar.innerHTML = `
-    <style>
-      #osm-split-v2-bar {
-        position: fixed;
-        top: 6px;
-        right: 12px;
-        z-index: 2147483600;
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        background: rgba(24, 28, 34, 0.92);
-        border: 1px solid #3d444d;
-        border-radius: 6px;
-        padding: 4px 6px;
-        box-shadow: 0 3px 10px rgba(0,0,0,0.35);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
-        backdrop-filter: blur(4px);
+  function readCurrentIdView() {
+    let view = parseMapHash(window.location.hash);
+    if (!view) {
+      const idFrame = document.querySelector('iframe#id-embed, iframe.id-embed, #content iframe');
+      if (idFrame) {
+        try {
+          view = parseMapHash(idFrame.contentWindow.location.hash);
+        } catch (_e) {
+          // ignore cross-origin if any
+        }
       }
-      #osm-split-v2-bar button {
-        height: 24px;
-        padding: 0 8px;
-        border-radius: 4px;
-        border: 1px solid #444c56;
-        background: #22272e;
-        color: #f0f6fc;
-        font-size: 12px;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      #osm-split-v2-bar button:hover { background: #373e47; }
-      #osm-split-v2-bar button.primary { background: #1f6feb; border-color: #388bfd; }
-      #osm-split-v2-bar button.primary:hover { background: #388bfd; }
-      #osm-split-v2-bar button.on { background: #238636; border-color: #2ea043; }
-      #osm-split-v2-bar button.danger:hover { background: #da3633; border-color: #f85149; }
-    </style>
-    <button id="osv2-tile" class="primary" title="左3/4 OSM + 右上1/8原版高德官网 + 右下1/8原版百度官网">⊞ 三窗分屏</button>
-    <button id="osv2-sync" title="把当前视角同步到右上高德和右下百度 (快捷键 Alt+S)">⟳ 同步(Alt+S)</button>
-    <button id="osv2-auto" title="开启后停止拖动 1.2 秒自动同步右侧双窗">自动跟随:关</button>
-    <button id="osv2-close" class="danger" title="关闭高德/百度小窗并恢复最大化">✕</button>
-  `;
-  document.body.appendChild(bar);
-
-  function doOpenTile() {
-    const v = getCurrentView();
-    if (!v) { alert('当前页面 URL 未检测到 #map=z/lat/lon 坐标，请先略微拖动一下地图'); return; }
-    chrome.runtime.sendMessage({ type: 'OPEN_TILE_POPUPS', ...v, screen: getScreenMetrics() });
+    }
+    return view;
   }
 
-  function doSync(openIfClosed = false) {
-    const v = getCurrentView();
-    if (!v) return;
-    chrome.runtime.sendMessage({ type: 'SYNC_POPUPS', ...v }, (resp) => {
-      if (openIfClosed && (!resp || resp.count === 0)) {
-        doOpenTile();
-      }
-    });
+  function pushViewToDock(force = false) {
+    const view = readCurrentIdView();
+    if (!view || !dock.contentWindow) return;
+    const key = `${view.zoom.toFixed(2)}/${view.lat.toFixed(6)}/${view.lon.toFixed(6)}`;
+    if (!force && key === lastKey) return;
+    lastKey = key;
+    dock.contentWindow.postMessage({ type: 'OSM_VIEW_UPDATE', ...view }, '*');
   }
 
-  document.getElementById('osv2-tile').addEventListener('click', doOpenTile);
-  document.getElementById('osv2-sync').addEventListener('click', () => doSync(true));
-  document.getElementById('osv2-auto').addEventListener('click', (e) => {
-    autoFollow = !autoFollow;
-    e.target.textContent = autoFollow ? '自动跟随:开' : '自动跟随:关';
-    e.target.classList.toggle('on', autoFollow);
-  });
-  document.getElementById('osv2-close').addEventListener('click', () => {
-    chrome.runtime.sendMessage({ type: 'CLOSE_POPUPS' });
+  window.addEventListener('hashchange', () => pushViewToDock(false));
+  dock.addEventListener('load', () => {
+    setTimeout(() => pushViewToDock(true), 250);
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 300);
   });
 
-  // Listen for Alt+S shortcut from background
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === 'TRIGGER_SYNC_FROM_SHORTCUT') {
-      doSync(true);
+  // Poll at 150ms because iD updates hash via history.replaceState (does not always fire hashchange)
+  setInterval(() => pushViewToDock(false), 150);
+
+  // Optional reverse sync: allow side panel button to jump native iD back to a coordinate
+  window.addEventListener('message', (ev) => {
+    if (!ev.data || ev.data.type !== 'SYNC_TO_ID') return;
+    const { lat, lon, zoom } = ev.data;
+    const z = Math.round(zoom || 16);
+    const newHash = `#map=${z}/${lat.toFixed(5)}/${lon.toFixed(5)}`;
+    window.location.hash = newHash;
+    const idFrame = document.querySelector('iframe#id-embed, iframe.id-embed, #content iframe');
+    if (idFrame) {
+      try {
+        idFrame.contentWindow.location.hash = newHash;
+      } catch (_e) {}
     }
   });
-
-  // Debounced auto-follow watcher (fires 1.2s after user stops panning/zooming)
-  setInterval(() => {
-    if (!autoFollow) return;
-    const v = getCurrentView();
-    if (!v) return;
-    const key = `${v.zoom.toFixed(1)}/${v.lat.toFixed(5)}/${v.lon.toFixed(5)}`;
-    if (key === lastKey) return;
-    lastKey = key;
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => doSync(false), 1200);
-  }, 250);
 })();
