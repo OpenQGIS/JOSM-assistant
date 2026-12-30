@@ -278,21 +278,28 @@ way[ref_boundary="enclave"]|z13- {
     text-halo-radius: 2.5;
 }
 
-/* 低缩放级别隐藏所有边界参考点（防密集遮挡） */
-node[ref_boundary_pin]|z-11 {
+/* 低缩放级别彻底隐藏所有边界参考点（压制 better-id-layer 的 node { text: auto; } 与 node:tagged） */
+node[ref_boundary_pin]|z-12 {
     symbol-shape: none;
-    text: none;
+    symbol-size: 0;
+    symbol-fill-opacity: 0;
+    symbol-stroke-opacity: 0;
+    text: "";
+    text-opacity: 0;
 }
 
-/* 飞地 / 内环中心提示点（z12+ 显示，菱形高亮） */
-node[ref_boundary_pin="enclave"]|z12- {
+/* 飞地 / 内环中心提示点（z13+ 显示，菱形高亮） */
+node[ref_boundary_pin="enclave"]|z13- {
     symbol-shape: diamond;
     symbol-size: 16;
     symbol-fill-color: #FF00AA;
     symbol-stroke-color: #FFEE00;
     symbol-stroke-width: 2.5;
+    symbol-fill-opacity: 1;
+    symbol-stroke-opacity: 1;
     z-index: 25;
     text: tag("name");
+    text-opacity: 1;
     font-size: 13;
     font-weight: bold;
     text-color: #990066;
@@ -301,15 +308,18 @@ node[ref_boundary_pin="enclave"]|z12- {
     text-offset-y: -15;
 }
 
-/* 镇街名称质心底标（z12+ 显示，缩小时不密集） */
-node[ref_boundary_pin="town"]|z12- {
+/* 镇街名称质心底标（z13+ 显示，缩小时不密集） */
+node[ref_boundary_pin="town"]|z13- {
     symbol-shape: circle;
     symbol-size: 5;
     symbol-fill-color: #FF7700;
     symbol-stroke-color: #FFFFFF;
     symbol-stroke-width: 1;
+    symbol-fill-opacity: 1;
+    symbol-stroke-opacity: 1;
     z-index: 16;
     text: tag("name");
+    text-opacity: 1;
     font-size: 14;
     font-weight: bold;
     text-color: #AA4400;
@@ -318,19 +328,26 @@ node[ref_boundary_pin="town"]|z12- {
     text-offset-y: -10;
 }
 
-/* 村 / 社区名称质心底标（z14+ 才显示，彻底防缩小时满屏堆叠） */
-node[ref_boundary_pin="village"]|z-13 {
+/* 村 / 社区名称质心底标（z15+ 才显示，彻底防缩小时满屏堆叠） */
+node[ref_boundary_pin="village"]|z-14 {
     symbol-shape: none;
-    text: none;
+    symbol-size: 0;
+    symbol-fill-opacity: 0;
+    symbol-stroke-opacity: 0;
+    text: "";
+    text-opacity: 0;
 }
-node[ref_boundary_pin="village"]|z14- {
+node[ref_boundary_pin="village"]|z15- {
     symbol-shape: circle;
     symbol-size: 4;
     symbol-fill-color: #0099CC;
     symbol-stroke-color: #FFFFFF;
     symbol-stroke-width: 1;
+    symbol-fill-opacity: 1;
+    symbol-stroke-opacity: 1;
     z-index: 14;
     text: tag("name");
+    text-opacity: 1;
     font-size: 11;
     text-color: #005577;
     text-halo-color: #FFFFFF;
@@ -338,17 +355,23 @@ node[ref_boundary_pin="village"]|z14- {
     text-offset-y: -9;
 }
 
-/* 三交点 / 多界交汇点（z15+ 才显示，放大准备按 P 打断时浮现） */
-node[ref_boundary_pin="junction"]|z-14 {
+/* 三交点 / 多界交汇点（z16+ 才显示，放大准备按 P 打断时浮现） */
+node[ref_boundary_pin="junction"]|z-15 {
     symbol-shape: none;
-    text: none;
+    symbol-size: 0;
+    symbol-fill-opacity: 0;
+    symbol-stroke-opacity: 0;
+    text: "";
+    text-opacity: 0;
 }
-node[ref_boundary_pin="junction"]|z15- {
+node[ref_boundary_pin="junction"]|z16- {
     symbol-shape: circle;
     symbol-size: 9;
     symbol-fill-color: #FFFFFF;
     symbol-stroke-color: #CC3300;
     symbol-stroke-width: 2;
+    symbol-fill-opacity: 1;
+    symbol-stroke-opacity: 1;
     z-index: 18;
 }
 
