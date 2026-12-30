@@ -1973,6 +1973,32 @@ way|z-14[highway=construction][bridge] {
     casing-width: 1;
     casing-color: #504F4D;
 }
+/* 在建连接路/匝道 (*_link)：宽度对齐已建成匝道，弯道虚线更紧凑 */
+way|z16-[highway=construction][construction=~/_link$/] {
+    width: 4;
+    dashes: 7,7;
+}
+way|z15[highway=construction][construction=~/_link$/] {
+    width: 1.73;
+    dashes: 5,5;
+}
+way|z-14[highway=construction][construction=~/_link$/] {
+    width: 1;
+    dashes: 3,3;
+}
+/* 在建低等级道路 (service/footway/cycleway/path/track) 收细 */
+way|z16-[highway=construction][construction=~/^(service|footway|cycleway|path|track)$/] {
+    width: 3;
+    dashes: 6,6;
+}
+way|z15[highway=construction][construction=~/^(service|footway|cycleway|path|track)$/] {
+    width: 1.5;
+    dashes: 4,4;
+}
+way|z-14[highway=construction][construction=~/^(service|footway|cycleway|path|track)$/] {
+    width: 1;
+    dashes: 3,3;
+}
 way|z16-[highway=proposed][!tunnel] {
     width: 6;
     z-index: 0.01;
@@ -7113,7 +7139,7 @@ way[highway=motorway][area!=yes],
 way[highway=trunk][area!=yes],
 way[highway=primary][area!=yes],
 way[highway=secondary][area!=yes],
-way[highway=construction][area!=yes],
+way[highway=construction][area!=yes][construction!~/_link$/],
 way[highway][area!=yes]["bridge:name"],
 way[highway][area!=yes]["tunnel:name"],
 way[railway][area!=yes]["bridge:name"],
@@ -7121,10 +7147,11 @@ way[railway][area!=yes]["tunnel:name"] {
     set qa_label_main;
 }
 
-/* 匝道类（*_link）天生偏短且弯度大，单独抬高到 z17+ 参与标注 */
+/* 匝道类（*_link 及在建 *_link）天生偏短且弯度大，单独抬高到 z17+ 参与标注 */
 way[highway=motorway_link][area!=yes],
 way[highway=trunk_link][area!=yes],
-way[highway=primary_link][area!=yes] {
+way[highway=primary_link][area!=yes],
+way[highway=construction][area!=yes][construction=~/_link$/] {
     set qa_label_link;
 }
 
