@@ -11,7 +11,7 @@
    - 对配置中每条 open_spans (起点枢纽坐标 -> 终点枢纽坐标) 在 OSM 真实路网图上跑 Dijkstra 最短路径；
    - 自动捕获双幅对向平行车道，天然免疫同 ref 分叉支线（如西昭 G7611 与西香支线 G7611 在川兴枢纽分叉）；
    - 禁止 default_status="planned_open" 的黑名单误标写法；
-   - 输出带 upload="never" locked="true" 的只读分色 *_ref.osm（配合 styles/expressway_open_ref.mapcss）。
+   - 输出带 upload="never" locked="true" 的只读分色 *_ref.osm（配合 styles/josm_edit_ref.mapcss）。
 
 用法示例:
     python filters/expressway_corridor.py --config configs/sichuan_2026_expressways.json -o D:/JOSM-data/2026_sichuan_expressways
@@ -541,7 +541,7 @@ def generate_ref_and_summary(config: dict, edit_osm: str, ref_osm: str, md_path:
         )
         f.write(
             f"- `{os.path.basename(ref_osm)}`（**{ref_mb:.2f} MB**）：白名单拓扑切片只读参考层（`upload=\"never\" locked=\"true\"`），"
-            "配合 `styles/expressway_open_ref.mapcss` 使用。\n\n"
+            "配合 `styles/josm_edit_ref.mapcss` 使用。\n\n"
         )
         f.write("## 分段统计\n\n")
         f.write("| 高速项目 | 状态 | 区间标注 | 主线 Ways | 估算单向里程 |\n")

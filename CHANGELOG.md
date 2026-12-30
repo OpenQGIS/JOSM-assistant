@@ -5,6 +5,8 @@
 ## [2026-12-30]
 
 ### 新增
+- **行政边界拓扑拆线与分级参考层工具**（`filters/admin_boundary_ref.py`）：将村/社区多边形 GeoJSON 拓扑去重拆解为唯一边界线并在三交点精确断开，按镇级（镇街界 `admin_level=8` + 外边界 `6`）与村级（村界 `10` + 飞地/内环高亮）分别导出纯线 GeoJSON（仅保留 `boundary`/`admin_level`/`border_label` 三核心字段）及只读锁死 `*_ref.osm`。
+- **行政边界编辑样式**（`styles/admin_boundary_edit.mapcss`）与**通用只读参考样式**（`styles/josm_edit_ref.mapcss`，替代 `expressway_open_ref.mapcss`）：编辑样式支持区县（`4/5/6`）/镇街（`8`）/村（`10`）三档分级渲染，并利用父关系选择器自动高亮未加入 `type=boundary` 关系的孤立边界线。
 - **原生 OSM 三联分屏联动扩展 v2.1**（`tools/osm-id-split-ext/`）：全面兼容 `openstreetmap.org/*` 浏览页与原生 iD 编辑页；单窗口内实现 **左 3/4 原生 OSM/iD + 右上 1/8 纯净高德 (GCJ-02) + 右下 1/8 纯净百度 (BD-09/腾讯)** 毫秒级同步联动（无官网小窗搜索框/广告遮挡），并支持 **单击地图任意位置按精确纠偏坐标直接跳转对应高德/百度官网** 查详情与街景（顶部可一键开关 `点图跳转`）。
 - **三联同步视角核对工作台**（`tools/interchange_workbench.html`）：单窗口并排展示 **OSM (WGS-84) + 高德 (GCJ-02) + 百度 (BD-09，支持切腾讯备用)** 三块地图，内置精确双向坐标纠偏与百度墨卡托自定义投影，拖动/缩放任意一块视口其余两块毫秒级同步联动；支持直接粘贴 OSM 链接/坐标跳转、一键「iD 编辑当前点」、一键「推给 JOSM (8111)」、高德/百度网页直达及左侧清单进度勾选持久化。
 - **工作台清单免 Key 一键导出**（`filters/interchange_poi_ref.py --export-workbench --dry-run`）：可从任意高速 `.osm` 自动聚出互通中心点并导出 `*_workbench.json`，直接在工作台导入巡检。

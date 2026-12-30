@@ -12,9 +12,11 @@ JOSM-assistant/
 │   ├── pyosmium_filter.py    # 路线 B：pyosmium 自定义 Python 过滤
 │   ├── overpass_filter.py    # 路线 C：Overpass API 按需下载
 │   ├── expressway_corridor.py# 路线 D：高速走廊分级缓冲拉取与分段通车参考层生成
-│   └── interchange_poi_ref.py# 多源高速互通 POI 交叉参考查询（高德/百度/天地图 + WGS-84 纠偏）
+│   ├── interchange_poi_ref.py# 多源高速互通 POI 交叉参考查询（高德/百度/天地图 + WGS-84 纠偏）
+│   └── admin_boundary_ref.py # 行政边界拓扑拆线与分级只读参考层生成（镇界/村界/飞地分离）
 ├── styles/                   # JOSM MapCSS 辅助渲染样式
-│   └── expressway_open_ref.mapcss
+│   ├── josm_edit_ref.mapcss      # 通用只读参考层样式（高速通车 / 互通 POI / 行政边界参考与飞地）
+│   └── admin_boundary_edit.mapcss# 行政边界编辑样式（区县/镇/村三档分色 + 未入关系孤立边界高亮警示）
 ├── configs/                  # 项目级高速走廊配置范例
 │   └── sichuan_2026_expressways.json
 ├── docs/                     # 工程规范与防误改红线文档
@@ -80,7 +82,7 @@ python converters/merge_osm.py D:/JOSM-data/hainan.osm.pbf D:/JOSM-data/hainan_a
 
 # 高速分段通车一体化拉取（主线 300m + 互通 1000m 分级缓冲 + 双路并发 + 无损合并 + 只读分色参考层）
 python filters/expressway_corridor.py --config configs/sichuan_2026_expressways.json -o D:/JOSM-data/2026_sichuan_expressways
-# 在 JOSM 中：F12 -> 地图样式 -> + 添加 styles/expressway_open_ref.mapcss，随后同时拖入 *_edit.osm 和 *_ref.osm
+# 在 JOSM 中：F12 -> 地图样式 -> + 添加 styles/josm_edit_ref.mapcss，随后同时拖入 *_edit.osm 和 *_ref.osm
 
 # 多源高速互通 POI 交叉参考查询（先 --dry-run 离线聚出互通点；在 .env 配置 AMAP_KEY/BAIDU_AK/TIANDITU_TK 后正式查询）
 python filters/interchange_poi_ref.py D:/JOSM-data/2026_sichuan_expressways/sichuan_2026_all5_edit.osm --dry-run

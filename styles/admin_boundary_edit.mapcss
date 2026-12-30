@@ -1,0 +1,73 @@
+meta {
+    title: "行政边界编辑样式 (Admin Boundary Edit)";
+    description: "用于正式 OSM 编辑层与纯线 GeoJSON：按区县(<=6)/镇街(8)/村界(10)三档分色，并对未加入任何 type=boundary 关系的孤立边界线高亮警示";
+    version: "1.0";
+    author: "JOSM-assistant";
+}
+
+/* ============================================================================
+ * 1. 标记已加入边界关系的 way（JOSM MapCSS 原生父关系选择器）
+ * ============================================================================ */
+relation[type=boundary] > way {
+    set .in_boundary_rel;
+}
+
+/* ============================================================================
+ * 2. 按行政级别三档渲染（顺序 10 -> 8 -> <=6，确保共边始终按最高级别显示）
+ *    同时兼容：标签写在 way 自身，或仅写在父 relation[type=boundary] 上
+ * ============================================================================ */
+
+/* 档位 3：村 / 社区界 (admin_level=10) —— 青蓝细虚线 */
+way[boundary=administrative][admin_level=10],
+relation[type=boundary][admin_level=10] > way {
+    color: #00A896;
+    width: 2.5;
+    dashes: 6, 4;
+    z-index: 12;
+}
+
+/* 档位 2：镇 / 街道界 (admin_level=8) —— 亮橙中等实线 */
+way[boundary=administrative][admin_level=8],
+relation[type=boundary][admin_level=8] > way {
+    color: #FF7700;
+    width: 3.5;
+    dashes: none;
+    z-index: 13;
+}
+
+/* 档位 1：区县 / 地市 / 省界 (admin_level=6 / 5 / 4) —— 深紫红粗长虚线 */
+way[boundary=administrative][admin_level=6],
+relation[type=boundary][admin_level=6] > way,
+way[boundary=administrative][admin_level=5],
+relation[type=boundary][admin_level=5] > way,
+way[boundary=administrative][admin_level=4],
+relation[type=boundary][admin_level=4] > way {
+    color: #B01060;
+    width: 5;
+    dashes: 14, 5;
+    z-index: 14;
+}
+
+/* 兜底：标了 boundary=administrative 但未写 admin_level 且未入关系的线 */
+way[boundary=administrative][!admin_level]!.in_boundary_rel {
+    color: #EE2222;
+    width: 3;
+    z-index: 13;
+}
+
+/* ============================================================================
+ * 3. 未入关系的孤立边界线特殊警示（加入任一 type=boundary 关系后自动消失）
+ * ============================================================================ */
+way[boundary=administrative]!.in_boundary_rel {
+    casing-color: #FFEE00;
+    casing-width: 4;
+    casing-opacity: 0.90;
+    casing-dashes: 8, 4;
+    z-index: 16;
+    text: eval(cond(has_tag_key("border_label"), concat("⚠未入关系 ", tag("border_label")), "⚠未入关系"));
+    font-size: 12;
+    font-weight: bold;
+    text-color: #CC0000;
+    text-halo-color: #FFFFAA;
+    text-halo-radius: 2.5;
+}

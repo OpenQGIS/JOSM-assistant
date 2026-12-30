@@ -1,0 +1,527 @@
+#!/usr/bin/env python3
+"""行政边界多边形拓扑拆线与分级参考层生成工具 (filters/admin_boundary_ref.py)
+
+将村/社区行政区划面 GeoJSON 拓扑去重拆解为唯一边界线段，并在三交点精确打断：
+  - 按层级拆分为独立文件，互不干扰：
+    1) 镇级层：镇街界 (admin_level=8) + 区县外边界 (admin_level=6)
+    2) 村级层：村/社区内部界 (admin_level=10) + 飞地/内环高亮
+  - 每层同时输出：
+    * 纯线 GeoJSON（含 boundary=administrative / admin_level / border_label / is_enclave 等字段）
+    * JOSM 只读参考层 *_ref.osm（upload="never" locked="true"，全负 ID，不带正式 OSM 标签，
+      配合 styles/josm_edit_ref.mapcss 使用）
+
+用法示例:
+    python filters/admin_boundary_ref.py D:/JOSM-data/潼南县村界.geojson ^
+        -o D:/JOSM-data/tongnan_boundary --prefix tongnan --district-name 潼南区
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import xml.sax.saxutils as saxutils
+from pathlib import Path
+from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+
+from shapely.geometry import Point, shape
+from shapely.ops import unary_union
+
+
+class EdgeOwner(NamedTuple):
+    feat_idx: int
+    district: str
+    town: str
+    village: str
+    part_idx: int
+    is_exclave_part: bool
+    is_hole_ring: bool
+
+
+class LineMeta(NamedTuple):
+    layer: str            # "town" or "village"
+    admin_level: str      # "6", "8", "10"
+    level_type: str       # "区县外边界", "镇街界", "村界"
+    ref_boundary: str     # "district_outer", "town", "village", "enclave"
+    border_label: str     # e.g. "新胜镇-卧佛镇" / "南刊村-盘山村" / "潼南区(新胜镇)-外边界"
+    ref_name: str         # display text in *_ref.osm
+    is_enclave: bool
+    left_town: str
+    right_town: str
+    left_village: str
+    right_village: str
+
+
+Coord = Tuple[float, float]
+Edge = Tuple[Coord, Coord]
+
+
+def qpt(pt) -> Coord:
+    """量化坐标到小数点后 7 位（约 1 cm），确保共享顶点精确匹配。"""
+    return (round(float(pt[0]), 7), round(float(pt[1]), 7))
+
+
+def canonical_edge(p1: Coord, p2: Coord) -> Edge:
+    return (p1, p2) if p1 < p2 else (p2, p1)
+
+
+def extract_rings(geom) -> List[Tuple[int, bool, List[Coord], bool]]:
+    """从 Polygon / MultiPolygon 提取全部环。
+
+    返回列表元素: (part_idx, is_exclave_part, ring_coords, is_hole_ring)
+    多部件按面积降序排列，第 0 块为主块，其余视为外飞地 (is_exclave_part=True)。
+    """
+    if geom.geom_type == "Polygon":
+        parts = [geom]
+    elif geom.geom_type == "MultiPolygon":
+        parts = sorted(list(geom.geoms), key=lambda g: g.area, reverse=True)
+    else:
+        return []
+
+    rings: List[Tuple[int, bool, List[Coord], bool]] = []
+    for part_idx, poly in enumerate(parts):
+        is_exclave = part_idx > 0
+        ext = [qpt(c) for c in poly.exterior.coords]
+        rings.append((part_idx, is_exclave, ext, False))
+        for interior in poly.interiors:
+            hole = [qpt(c) for c in interior.coords]
+            rings.append((part_idx, is_exclave, hole, True))
+    return rings
+
+
+def classify_edge(owners: List[EdgeOwner]) -> Optional[LineMeta]:
+    """根据边段归属判定行政级别、层级与标准标识。"""
+    # 去重同一要素重复命中
+    by_feat: Dict[int, EdgeOwner] = {}
+    for o in owners:
+        if o.feat_idx not in by_feat:
+            by_feat[o.feat_idx] = o
+        else:
+            prev = by_feat[o.feat_idx]
+            by_feat[o.feat_idx] = prev._replace(
+                is_exclave_part=prev.is_exclave_part or o.is_exclave_part,
+                is_hole_ring=prev.is_hole_ring or o.is_hole_ring,
+            )
+    uniq = list(by_feat.values())
+    if not uniq:
+        return None
+
+    if len(uniq) == 1:
+        o = uniq[0]
+        is_enc = o.is_exclave_part or o.is_hole_ring
+        label = f"{o.district}({o.town})-外边界"
+        ref_name = f"【飞地外界】{label}" if is_enc else label
+        return LineMeta(
+            layer="town",
+            admin_level="6",
+            level_type="区县外边界",
+            ref_boundary="enclave" if is_enc else "district_outer",
+            border_label=label,
+            ref_name=ref_name,
+            is_enclave=is_enc,
+            left_town=o.town,
+            right_town="",
+            left_village="",
+            right_village="",
+        )
+
+    # 2 个及以上归属面（正常拓扑为 2）
+    uniq.sort(key=lambda x: (x.town, x.village))
+    o1, o2 = uniq[0], uniq[1]
+    is_enc = (
+        o1.is_exclave_part
+        or o2.is_exclave_part
+        or o1.is_hole_ring
+        or o2.is_hole_ring
+    )
+
+    if o1.town != o2.town:
+        t1, t2 = sorted([o1.town, o2.town])
+        label = f"{t1}-{t2}"
+        if o1.is_hole_ring or o2.is_hole_ring:
+            ref_name = f"【内环】{label}"
+        elif o1.is_exclave_part or o2.is_exclave_part:
+            ref_name = f"【飞地】{label}"
+        else:
+            ref_name = label
+        return LineMeta(
+            layer="town",
+            admin_level="8",
+            level_type="镇街界",
+            ref_boundary="enclave" if is_enc else "town",
+            border_label=label,
+            ref_name=ref_name,
+            is_enclave=is_enc,
+            left_town=o1.town,
+            right_town=o2.town,
+            left_village="",
+            right_village="",
+        )
+
+    # 同镇不同村
+    v1, v2 = sorted([o1.village, o2.village])
+    label = f"{v1}-{v2}"
+    if o1.is_hole_ring or o2.is_hole_ring:
+        ref_name = f"【内环】{label}"
+    elif o1.is_exclave_part or o2.is_exclave_part:
+        ref_name = f"【飞地】{label}"
+    else:
+        ref_name = label
+    return LineMeta(
+        layer="village",
+        admin_level="10",
+        level_type="村界",
+        ref_boundary="enclave" if is_enc else "village",
+        border_label=label,
+        ref_name=ref_name,
+        is_enclave=is_enc,
+        left_town=o1.town,
+        right_town=o2.town,
+        left_village=v1,
+        right_village=v2,
+    )
+
+
+def trace_chains(edges: List[Edge], junctions: Set[Coord]) -> List[List[Coord]]:
+    """把同属性边段拼接成连续折线，但在 junctions（三交点）处严格断开。"""
+    adj: Dict[Coord, List[int]] = collections.defaultdict(list)
+    for idx, (u, v) in enumerate(edges):
+        adj[u].append(idx)
+        adj[v].append(idx)
+
+    visited = [False] * len(edges)
+    chains: List[List[Coord]] = []
+
+    def is_stop(pt: Coord) -> bool:
+        return pt in junctions or len(adj[pt]) != 2
+
+    # 1. 先从所有端点/三交点出发追踪开放折线
+    for pt, e_list in adj.items():
+        if not is_stop(pt):
+            continue
+        for start_e in e_list:
+            if visited[start_e]:
+                continue
+            visited[start_e] = True
+            u, v = edges[start_e]
+            cur = v if u == pt else u
+            chain = [pt, cur]
+            while not is_stop(cur):
+                nxt_e = None
+                for cand in adj[cur]:
+                    if not visited[cand]:
+                        nxt_e = cand
+                        break
+                if nxt_e is None:
+                    break
+                visited[nxt_e] = True
+                a, b = edges[nxt_e]
+                cur = b if a == cur else a
+                chain.append(cur)
+            chains.append(chain)
+
+    # 2. 再处理无三交点的纯闭合环（如孤立内环）
+    for idx, (u, v) in enumerate(edges):
+        if visited[idx]:
+            continue
+        visited[idx] = True
+        chain = [u, v]
+        cur = v
+        while cur != u:
+            nxt_e = None
+            for cand in adj[cur]:
+                if not visited[cand]:
+                    nxt_e = cand
+                    break
+            if nxt_e is None:
+                break
+            visited[nxt_e] = True
+            a, b = edges[nxt_e]
+            cur = b if a == cur else a
+            chain.append(cur)
+        chains.append(chain)
+
+    return chains
+
+
+def write_geojson(path: Path, features_out: List[dict]) -> None:
+    fc = {
+        "type": "FeatureCollection",
+        "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}},
+        "features": features_out,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(fc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def write_ref_osm(
+    path: Path,
+    chains_with_meta: List[Tuple[LineMeta, List[Coord]]],
+    pins: List[Tuple[Coord, Dict[str, str]]],
+) -> Tuple[int, int]:
+    """写出只读锁死 *_ref.osm（负 ID、自动共点去重、不带正式 OSM 标签）。"""
+    coord_to_nid: Dict[Coord, int] = {}
+    node_tags: Dict[int, Dict[str, str]] = {}
+    next_id = -1
+
+    def get_nid(pt: Coord) -> int:
+        nonlocal next_id
+        nid = coord_to_nid.get(pt)
+        if nid is None:
+            nid = next_id
+            next_id -= 1
+            coord_to_nid[pt] = nid
+        return nid
+
+    ways_out: List[Tuple[int, List[int], Dict[str, str]]] = []
+    for meta, chain in chains_with_meta:
+        nids = [get_nid(pt) for pt in chain]
+        wid = next_id
+        next_id -= 1
+        tags = {
+            "ref_boundary": meta.ref_boundary,
+            "ref_admin_level": meta.admin_level,
+            "name": meta.ref_name,
+        }
+        if meta.is_enclave:
+            tags["ref_enclave"] = "yes"
+        ways_out.append((wid, nids, tags))
+
+    # 独立的标注点 / 飞地提示点 / 三交点
+    for pt, tags in pins:
+        if tags.get("ref_boundary_pin") == "junction":
+            nid = get_nid(pt)
+            node_tags.setdefault(nid, {}).update(tags)
+        else:
+            nid = next_id
+            next_id -= 1
+            coord_to_nid[(pt[0] + 1e-9 * abs(nid), pt[1])] = nid  # 保证独立点不覆盖边界顶点
+            # 直接单独记录坐标
+            node_tags[nid] = {"__lon__": str(pt[0]), "__lat__": str(pt[1]), **tags}
+
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<osm version="0.6" generator="JOSM-assistant/admin_boundary_ref" upload="never" locked="true">',
+    ]
+
+    # 输出边界共点节点
+    written_nids: Set[int] = set()
+    for (lon, lat), nid in coord_to_nid.items():
+        if nid in node_tags and "__lon__" in node_tags[nid]:
+            continue
+        written_nids.add(nid)
+        t = node_tags.get(nid)
+        if t:
+            lines.append(f'  <node id="{nid}" visible="true" lat="{lat:.7f}" lon="{lon:.7f}">')
+            for k, v in t.items():
+                lines.append(f'    <tag k={saxutils.quoteattr(k)} v={saxutils.quoteattr(v)}/>')
+            lines.append("  </node>")
+        else:
+            lines.append(f'  <node id="{nid}" visible="true" lat="{lat:.7f}" lon="{lon:.7f}"/>')
+
+    # 输出独立提示点（镇/村质心、飞地/内环菱形点）
+    for nid, t in node_tags.items():
+        if nid in written_nids or "__lon__" not in t:
+            continue
+        lon = float(t["__lon__"])
+        lat = float(t["__lat__"])
+        lines.append(f'  <node id="{nid}" visible="true" lat="{lat:.7f}" lon="{lon:.7f}">')
+        for k, v in t.items():
+            if k.startswith("__"):
+                continue
+            lines.append(f'    <tag k={saxutils.quoteattr(k)} v={saxutils.quoteattr(v)}/>')
+        lines.append("  </node>")
+
+    # 输出边界折线
+    for wid, nids, tags in ways_out:
+        lines.append(f'  <way id="{wid}" visible="true">')
+        for nid in nids:
+            lines.append(f'    <nd ref="{nid}"/>')
+        for k, v in tags.items():
+            lines.append(f'    <tag k={saxutils.quoteattr(k)} v={saxutils.quoteattr(v)}/>')
+        lines.append("  </way>")
+
+    lines.append("</osm>\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return len(written_nids) + sum(1 for t in node_tags.values() if "__lon__" in t), len(ways_out)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="将村/镇行政区划面 GeoJSON 拆解为拓扑去重、分层独立的纯线 GeoJSON 与 JOSM 只读 *_ref.osm"
+    )
+    parser.add_argument("input_geojson", help="输入村/社区多边形 GeoJSON 路径")
+    parser.add_argument("-o", "--out-dir", required=True, help="输出目录")
+    parser.add_argument("--prefix", default="admin", help="输出文件名前缀（如 tongnan）")
+    parser.add_argument("--district-field", default="QXMC", help="区县名称字段（默认 QXMC）")
+    parser.add_argument("--town-field", default="XZJMC", help="镇街名称字段（默认 XZJMC）")
+    parser.add_argument("--village-field", default="SQCMC", help="村/社区名称字段（默认 SQCMC）")
+    parser.add_argument("--district-name", default=None, help="覆盖区县名称（如将旧称 潼南县 统一为 潼南区）")
+    parser.add_argument("--town", action="append", default=[], help="仅保留指定镇街（可重复），默认输出全区")
+    args = parser.parse_args()
+
+    src = Path(args.input_geojson)
+    out_dir = Path(args.out_dir)
+    data = json.loads(src.read_text(encoding="utf-8"))
+    feats = data.get("features", [])
+    if not feats:
+        raise SystemExit("输入 GeoJSON 无任何要素")
+
+    town_filter = set(args.town)
+
+    # 1. 解析多边形，提取边归属、质心与飞地/内环提示点
+    edge_owners: Dict[Edge, List[EdgeOwner]] = collections.defaultdict(list)
+    town_geoms: Dict[str, list] = collections.defaultdict(list)
+    village_pins: List[Tuple[Coord, Dict[str, str]]] = []
+    enclave_pins: List[Tuple[Coord, Dict[str, str]]] = []
+    parsed_geoms: List[Tuple[int, str, str, object]] = []
+
+    for idx, feat in enumerate(feats):
+        props = feat.get("properties") or {}
+        district = args.district_name or str(props.get(args.district_field) or "").strip()
+        town = str(props.get(args.town_field) or "").strip()
+        village = str(props.get(args.village_field) or "").strip()
+        if not town or not village:
+            continue
+        geom = shape(feat["geometry"])
+        parsed_geoms.append((idx, town, village, geom))
+
+        if not town_filter or town in town_filter:
+            town_geoms[town].append(geom)
+            rep = geom.representative_point()
+            village_pins.append((
+                qpt((rep.x, rep.y)),
+                {"ref_boundary_pin": "village", "name": village, "ref_town": town},
+            ))
+
+        rings = extract_rings(geom)
+        # 记录外飞地中心提示点
+        if geom.geom_type == "MultiPolygon" and len(geom.geoms) > 1:
+            parts = sorted(list(geom.geoms), key=lambda g: g.area, reverse=True)
+            for p_idx, part in enumerate(parts[1:], start=2):
+                if not town_filter or town in town_filter:
+                    rp = part.representative_point()
+                    enclave_pins.append((
+                        qpt((rp.x, rp.y)),
+                        {
+                            "ref_boundary_pin": "enclave",
+                            "name": f"【飞地】{town}·{village} (块{p_idx})",
+                            "ref_enclave_type": "exclave",
+                        },
+                    ))
+        # 记录内环提示点
+        poly_list = [geom] if geom.geom_type == "Polygon" else list(geom.geoms)
+        for poly in poly_list:
+            for h_idx, interior in enumerate(poly.interiors, start=1):
+                if not town_filter or town in town_filter:
+                    from shapely.geometry import Polygon as ShpPolygon
+                    hole_poly = ShpPolygon(interior)
+                    rp = hole_poly.representative_point()
+                    enclave_pins.append((
+                        qpt((rp.x, rp.y)),
+                        {
+                            "ref_boundary_pin": "enclave",
+                            "name": f"【内环】{town}·{village}内洞{'' if h_idx == 1 else h_idx}",
+                            "ref_enclave_type": "hole",
+                        },
+                    ))
+
+        for part_idx, is_exclave, ring_coords, is_hole in rings:
+            owner = EdgeOwner(idx, district, town, village, part_idx, is_exclave, is_hole)
+            for a, b in zip(ring_coords, ring_coords[1:]):
+                if a == b:
+                    continue
+                edge_owners[canonical_edge(a, b)].append(owner)
+
+    # 2. 对每条唯一边分类并按元数据分组
+    grouped_edges: Dict[LineMeta, List[Edge]] = collections.defaultdict(list)
+    layer_vertex_deg: Dict[str, Dict[Coord, int]] = {
+        "town": collections.Counter(),
+        "village": collections.Counter(),
+    }
+
+    for edge, owners in edge_owners.items():
+        if town_filter and not any(o.town in town_filter for o in owners):
+            continue
+        meta = classify_edge(owners)
+        if meta is None:
+            continue
+        grouped_edges[meta].append(edge)
+        layer_vertex_deg[meta.layer][edge[0]] += 1
+        layer_vertex_deg[meta.layer][edge[1]] += 1
+
+    # 全局三交点（任一顶点在全区边界网中度数 >= 3）
+    global_deg: Dict[Coord, int] = collections.Counter()
+    for e_list in grouped_edges.values():
+        for u, v in e_list:
+            global_deg[u] += 1
+            global_deg[v] += 1
+    global_junctions = {pt for pt, deg in global_deg.items() if deg >= 3}
+
+    town_junctions = {pt for pt, deg in layer_vertex_deg["town"].items() if deg >= 3}
+
+    # 3. 分层拼链与导出
+    town_pins: List[Tuple[Coord, Dict[str, str]]] = []
+    for town, g_list in sorted(town_geoms.items()):
+        u_geom = unary_union(g_list)
+        rp = u_geom.representative_point()
+        town_pins.append((qpt((rp.x, rp.y)), {"ref_boundary_pin": "town", "name": town}))
+
+    for layer in ("town", "village"):
+        chains_with_meta: List[Tuple[LineMeta, List[Coord]]] = []
+        geojson_feats: List[dict] = []
+        layer_junctions: Set[Coord] = set()
+        break_pts = town_junctions if layer == "town" else global_junctions
+
+        for meta, edges in grouped_edges.items():
+            if meta.layer != layer:
+                continue
+            chains = trace_chains(edges, break_pts)
+            for chain in chains:
+                chains_with_meta.append((meta, chain))
+                if chain[0] in break_pts:
+                    layer_junctions.add(chain[0])
+                if chain[-1] in break_pts:
+                    layer_junctions.add(chain[-1])
+                geojson_feats.append({
+                    "type": "Feature",
+                    "properties": {
+                        "boundary": "administrative",
+                        "admin_level": meta.admin_level,
+                        "border_label": meta.border_label,
+                    },
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [[pt[0], pt[1]] for pt in chain],
+                    },
+                })
+
+        gj_path = out_dir / f"{args.prefix}_{layer}_boundary_lines.geojson"
+        osm_path = out_dir / f"{args.prefix}_{layer}_boundary_ref.osm"
+        write_geojson(gj_path, geojson_feats)
+
+        pins: List[Tuple[Coord, Dict[str, str]]] = []
+        if layer == "town":
+            pins.extend(town_pins)
+            for jp in layer_junctions:
+                if layer_vertex_deg["town"][jp] >= 3:
+                    pins.append((jp, {"ref_boundary_pin": "junction"}))
+        else:
+            pins.extend(village_pins)
+            pins.extend(enclave_pins)
+            for jp in layer_junctions:
+                pins.append((jp, {"ref_boundary_pin": "junction"}))
+
+        n_nodes, n_ways = write_ref_osm(osm_path, chains_with_meta, pins)
+        enclave_ways = sum(1 for m, _ in chains_with_meta if m.is_enclave)
+        print(
+            f"[{layer.upper()}] {gj_path.name}: {len(geojson_feats)} lines "
+            f"(enclave/hole={enclave_ways}) | {osm_path.name}: {n_nodes} nodes, {n_ways} ways, {len(pins)} pins"
+        )
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
