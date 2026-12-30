@@ -125,6 +125,8 @@ const BaiduTileLayer = L.TileLayer.extend({
   }
 });
 
+const BD_ZOOM_OFFSET = 18 - Math.log2(40075016.68557849 / 256); // ≈ 0.743785: exact scale match between EPSG:3857 and BaiduCRS
+
 let currentWgs = [32.84893, 120.03919];
 let currentZoom = 16;
 let lockedToId = true;
@@ -144,7 +146,7 @@ function openTencentAtWgs(lat, lon) {
 function openBaiduAtWgs(lat, lon, zoom) {
   const [bLat, bLon] = wgs84ToBd09(lat, lon);
   const pt = BaiduProjection.project(L.latLng(bLat, bLon));
-  const zBd = Math.min(19, Math.max(10, Math.round((zoom || 16) + 1)));
+  const zBd = Math.min(19, Math.max(10, Number(((zoom || 16) + BD_ZOOM_OFFSET).toFixed(2))));
   window.open(`https://map.baidu.com/@${pt.x.toFixed(2)},${pt.y.toFixed(2)},${zBd}z`, '_blank');
 }
 function openTopProviderAtWgs(lat, lon) {
@@ -153,32 +155,49 @@ function openTopProviderAtWgs(lat, lon) {
 }
 
 // Top pane: GCJ-02 unified map (AMap + Tencent share exact same GCJ-02 CRS!)
-const mapTop = L.map('mapTop', { center: wgs84ToGcj02(...currentWgs), zoom: currentZoom, zoomControl: true });
+const mapTop = L.map('mapTop', {
+  center: wgs84ToGcj02(...currentWgs),
+  zoom: currentZoom,
+  zoomSnap: 0,
+  zoomDelta: 0.5,
+  minZoom: 3,
+  maxZoom: 21,
+  zoomControl: true
+});
 const topLayers = {
-  amap_vec: L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}', { subdomains: ['1','2','3','4'], maxZoom: 18 }),
+  amap_vec: L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}', { subdomains: ['1','2','3','4'], maxNativeZoom: 18, maxZoom: 21 }),
   amap_sat: L.layerGroup([
-    L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', { subdomains: ['1','2','3','4'], maxZoom: 18 }),
-    L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}', { subdomains: ['1','2','3','4'], maxZoom: 18 })
+    L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', { subdomains: ['1','2','3','4'], maxNativeZoom: 18, maxZoom: 21 }),
+    L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}', { subdomains: ['1','2','3','4'], maxNativeZoom: 18, maxZoom: 21 })
   ]),
-  tx_vec: L.tileLayer('https://rt{s}.map.gtimg.com/realtimerender?z={z}&x={x}&y={y}&type=vector&style=0', { subdomains: ['0','1','2','3'], tms: true, maxZoom: 18 }),
+  tx_vec: L.tileLayer('https://rt{s}.map.gtimg.com/realtimerender?z={z}&x={x}&y={y}&type=vector&style=0', { subdomains: ['0','1','2','3'], tms: true, maxNativeZoom: 18, maxZoom: 21 }),
   tx_sat: L.layerGroup([
     L.tileLayer('https://p{s}.map.gtimg.com/sateTiles/{z}/{sx}/{sy}/{x}_{y}.jpg', {
-      subdomains: ['0','1','2','3'], tms: true, maxZoom: 18,
+      subdomains: ['0','1','2','3'], tms: true, maxNativeZoom: 18, maxZoom: 21,
       sx: (c) => Math.floor(c.x / 16), sy: (c) => Math.floor(c.y / 16)
     }),
-    L.tileLayer('https://rt{s}.map.gtimg.com/tile?z={z}&x={x}&y={y}&type=vector&styleid=3', { subdomains: ['0','1','2','3'], tms: true, maxZoom: 18 })
+    L.tileLayer('https://rt{s}.map.gtimg.com/tile?z={z}&x={x}&y={y}&type=vector&styleid=3', { subdomains: ['0','1','2','3'], tms: true, maxNativeZoom: 18, maxZoom: 21 })
   ])
 };
 topLayers.amap_vec.addTo(mapTop);
 
-// Bottom pane: Baidu BD-09 map
-const mapBottom = L.map('mapBottom', { crs: BaiduCRS, center: wgs84ToBd09(...currentWgs), zoom: Math.min(18, currentZoom + 1), minZoom: 4, maxZoom: 19, zoomControl: true });
-const bdVec = new BaiduTileLayer({ sat: false, maxZoom: 19 }).addTo(mapBottom);
-const bdSat = new BaiduTileLayer({ sat: true, maxZoom: 19 });
+// Bottom pane: Baidu BD-09 map (zoomSnap: 0 + exact BD_ZOOM_OFFSET keeps 1:1 ground scale with OSM/AMap/Tencent)
+const mapBottom = L.map('mapBottom', {
+  crs: BaiduCRS,
+  center: wgs84ToBd09(...currentWgs),
+  zoom: currentZoom + BD_ZOOM_OFFSET,
+  zoomSnap: 0,
+  zoomDelta: 0.5,
+  minZoom: 4,
+  maxZoom: 21 + BD_ZOOM_OFFSET,
+  zoomControl: true
+});
+const bdVec = new BaiduTileLayer({ sat: false, maxNativeZoom: 19, maxZoom: 22 }).addTo(mapBottom);
+const bdSat = new BaiduTileLayer({ sat: true, maxNativeZoom: 18, maxZoom: 22 });
 
 function updateLabel() {
   document.getElementById('coordText').textContent =
-    `${currentWgs[0].toFixed(5)}, ${currentWgs[1].toFixed(5)} Z${Math.round(currentZoom)}`;
+    `${currentWgs[0].toFixed(5)}, ${currentWgs[1].toFixed(5)} Z${currentZoom.toFixed(1)}`;
 }
 
 function syncBoth(lat, lon, zoom, source) {
@@ -189,8 +208,10 @@ function syncBoth(lat, lon, zoom, source) {
   try {
     const gcj = wgs84ToGcj02(lat, lon);
     const bd = wgs84ToBd09(lat, lon);
-    if (source !== 'top') mapTop.setView(gcj, Math.min(18, Math.round(zoom)), { animate: false });
-    if (source !== 'bottom') mapBottom.setView(bd, Math.min(19, Math.round(zoom) + 1), { animate: false });
+    const zTop = Math.min(21, Math.max(3, zoom));
+    const zBd = Math.min(21 + BD_ZOOM_OFFSET, Math.max(4, zoom + BD_ZOOM_OFFSET));
+    if (source !== 'top') mapTop.setView(gcj, zTop, { animate: false });
+    if (source !== 'bottom') mapBottom.setView(bd, zBd, { animate: false });
     updateLabel();
   } finally {
     setTimeout(() => { syncing = false; }, 15);
@@ -213,7 +234,7 @@ mapBottom.on('move zoom', () => {
   if (syncing) return;
   const c = mapBottom.getCenter();
   const [wLat, wLon] = bd09ToWgs84(c.lat, c.lng);
-  syncBoth(wLat, wLon, Math.max(4, mapBottom.getZoom() - 1), 'bottom');
+  syncBoth(wLat, wLon, Math.max(3, mapBottom.getZoom() - BD_ZOOM_OFFSET), 'bottom');
 });
 mapBottom.on('click', (ev) => {
   if (!clickToJump) return;
