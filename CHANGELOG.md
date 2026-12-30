@@ -14,8 +14,8 @@
 ### 改进
 - **行政边界样式清爽化与多区县拆线支持**（`styles/admin_boundary_edit.mapcss`、`styles/josm_edit_ref.mapcss`、`filters/admin_boundary_ref.py`）：
   - 移除未入关系孤立线的粗黄虚线外框（`casing-dashes`），改为柔和浅黄细实光晕且不误伤纯线 GeoJSON（`border_label`），整体收细各级别边界线宽与参考线宽度并禁用虚线空隙底色串色。
-  - 修正参考样式不限缩放级别隐藏节点的问题：改为低缩放（`z-15`）隐藏普通折点，放大至 `z16+` 清晰恢复编辑层/GeoJSON 折点与交汇圆点（`major-z-index: 4.95` 置顶），`z17+` 同步显示只读参考层淡灰折点。
-  - `admin_boundary_ref.py` 支持地级市多区县输入，自动区分跨区县界（`admin_level=6` / `district_outer`）与镇街界（`admin_level=8`）。
+  - 修正参考样式不限缩放级别隐藏节点的问题：改为低缩放（`z-15`）隐藏普通折点，放大至 `z16+` 清晰恢复编辑层/GeoJSON 折点与交汇圆点（`major-z-index: 4.95` 置顶），`z17+` 同步显示只读参考层淡灰折点；同步将各级别边界线标注名显示阈值整体抬高 2–3 级（4 级 `z14+`、5/6 级 `z15+`、8 级 `z16+`、10 级 `z17+`）。
+  - `admin_boundary_ref.py` 支持地级市多区县输入（自动区分跨区县界 `admin_level=6` 与镇街界 `admin_level=8`），新增 `--outer-level` 自动推断（单区县=6 / 多区县=5）及 `--osm-ref` 外边界最近线匹配算法（读取现有 OSM 2/4/5/6 级最高权威等级线，并在省/市界跨级切换处自动打断切分）；`josm_edit_ref.mapcss` 补齐 `province_outer`（4 级）与 `city_outer`（5 级）参考样式。
 - **在建连接路/匝道与低等级路宽度分级**（`styles/better-id-layer.mapcss`）：
   - 在建连接路/匝道（`highway=construction` 且 `construction=*_link`）宽度对齐已建成匝道（`z16+` 为 `4`、`z15` 为 `1.73`、`z-14` 为 `1`），收紧虚线步长（`7,7` / `5,5` / `3,3`），并同步归入 `z17+` 匝道标注门槛。
   - 在建低等级路（`construction=service|footway|cycleway|path|track`）收细至 `3 / 1.5 / 1`。

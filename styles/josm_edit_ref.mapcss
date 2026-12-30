@@ -222,7 +222,47 @@ way[ref_boundary] > node|z17-!:tagged!:selected {
     major-z-index: 4.90;
 }
 
-/* 区县外边界（admin_level=6 / 接边省界处注意保留 OSM 4级） */
+/* 省外边界（admin_level=4） */
+way[ref_boundary="province_outer"] {
+    color: #4A148C;
+    width: 3.2;
+    opacity: 0.78;
+    dashes: 12, 5;
+    casing-color: #FFFFFF;
+    casing-width: 0.8;
+    casing-opacity: 0.50;
+    z-index: 14;
+}
+way|z14-[ref_boundary="province_outer"] {
+    text: tag("name");
+    font-size: 12;
+    font-weight: bold;
+    text-color: #311B92;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
+}
+
+/* 市外边界（admin_level=5） */
+way[ref_boundary="city_outer"] {
+    color: #8E24AA;
+    width: 2.9;
+    opacity: 0.75;
+    dashes: 11, 5;
+    casing-color: #FFFFFF;
+    casing-width: 0.7;
+    casing-opacity: 0.48;
+    z-index: 13;
+}
+way|z15-[ref_boundary="city_outer"] {
+    text: tag("name");
+    font-size: 11;
+    font-weight: bold;
+    text-color: #6A1B9A;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 1.8;
+}
+
+/* 区县外边界（admin_level=6） */
 way[ref_boundary="district_outer"] {
     color: #AD1457;
     width: 2.6;
@@ -233,7 +273,7 @@ way[ref_boundary="district_outer"] {
     casing-opacity: 0.45;
     z-index: 12;
 }
-way|z12-[ref_boundary="district_outer"] {
+way|z15-[ref_boundary="district_outer"] {
     text: tag("name");
     font-size: 11;
     font-weight: bold;
@@ -252,7 +292,7 @@ way[ref_boundary="town"] {
     casing-opacity: 0.45;
     z-index: 11;
 }
-way|z13-[ref_boundary="town"] {
+way|z16-[ref_boundary="town"] {
     text: tag("name");
     font-size: 11;
     font-weight: bold;
@@ -269,7 +309,7 @@ way[ref_boundary="village"] {
     dashes: 7, 5;
     z-index: 9;
 }
-way|z15-[ref_boundary="village"] {
+way|z17-[ref_boundary="village"] {
     text: tag("name");
     font-size: 10;
     text-color: #006064;
@@ -288,7 +328,7 @@ way[ref_boundary="enclave"] {
     casing-opacity: 0.70;
     z-index: 15;
 }
-way|z13-[ref_boundary="enclave"] {
+way|z15-[ref_boundary="enclave"] {
     text: tag("name");
     font-size: 11;
     font-weight: bold;

@@ -20,12 +20,23 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import math
+import xml.etree.ElementTree as ET
 import xml.sax.saxutils as saxutils
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
-from shapely.geometry import Point, shape
+from shapely import STRtree
+from shapely.geometry import LineString, Point, shape
 from shapely.ops import unary_union
+
+
+OUTER_LEVEL_INFO: Dict[str, Tuple[str, str]] = {
+    "2": ("国界", "province_outer"),
+    "4": ("省外边界", "province_outer"),
+    "5": ("市外边界", "city_outer"),
+    "6": ("区县外边界", "district_outer"),
+}
 
 
 class EdgeOwner(NamedTuple):
@@ -40,16 +51,157 @@ class EdgeOwner(NamedTuple):
 
 class LineMeta(NamedTuple):
     layer: str            # "town" or "village"
-    admin_level: str      # "6", "8", "10"
-    level_type: str       # "区县外边界", "镇街界", "村界"
-    ref_boundary: str     # "district_outer", "town", "village", "enclave"
+    admin_level: str      # "4", "5", "6", "8", "10"
+    level_type: str       # "省外边界", "市外边界", "区县外边界", "区县界", "镇街界", "村界"
+    ref_boundary: str     # "province_outer", "city_outer", "district_outer", "town", "village", "enclave"
     border_label: str     # e.g. "新胜镇-卧佛镇" / "南刊村-盘山村" / "潼南区(新胜镇)-外边界"
     ref_name: str         # display text in *_ref.osm
     is_enclave: bool
+    is_outer: bool        # True when len(uniq) == 1 (outermost perimeter of input dataset)
     left_town: str
     right_town: str
     left_village: str
     right_village: str
+
+
+class OsmOuterLevelMatcher:
+    """从现有 OSM 行政边界提取 2/4/5/6 级最高权威等级线，用于外边界最近线空间匹配与跨级切分。"""
+
+    def __init__(self, osm_path: Path, max_km: float = 3.0) -> None:
+        self.osm_path = osm_path
+        self.max_km = max_km
+        self.max_deg = max_km / 95.0  # 保守度换算半径（粗筛用）
+        self.geoms: List[LineString] = []
+        self.levels: List[int] = []
+        self._load(osm_path)
+        self.tree = STRtree(self.geoms) if self.geoms else None
+
+    def _load(self, osm_path: Path) -> None:
+        nodes: Dict[str, Coord] = {}
+        ways: Dict[str, Tuple[List[str], Dict[str, str]]] = {}
+        way_min_lvl: Dict[str, int] = {}
+
+        for _, elem in ET.iterparse(str(osm_path), events=("end",)):
+            tag = elem.tag
+            if tag == "node":
+                nodes[elem.attrib["id"]] = (float(elem.attrib["lon"]), float(elem.attrib["lat"]))
+                elem.clear()
+            elif tag == "way":
+                nds = [nd.attrib["ref"] for nd in elem.findall("nd")]
+                tags = {t.attrib["k"]: t.attrib["v"] for t in elem.findall("tag")}
+                wid = elem.attrib["id"]
+                ways[wid] = (nds, tags)
+                if tags.get("boundary") == "administrative":
+                    lvl_s = tags.get("admin_level", "")
+                    if lvl_s.isdigit():
+                        lvl = int(lvl_s)
+                        if lvl in (2, 4, 5, 6):
+                            prev = way_min_lvl.get(wid)
+                            if prev is None or lvl < prev:
+                                way_min_lvl[wid] = lvl
+                elem.clear()
+            elif tag == "relation":
+                tags = {t.attrib["k"]: t.attrib["v"] for t in elem.findall("tag")}
+                if tags.get("boundary") == "administrative":
+                    lvl_s = tags.get("admin_level", "")
+                    if lvl_s.isdigit():
+                        lvl = int(lvl_s)
+                        if lvl in (2, 4, 5, 6):
+                            for m in elem.findall("member"):
+                                if m.attrib.get("type") == "way":
+                                    wid = m.attrib["ref"]
+                                    prev = way_min_lvl.get(wid)
+                                    if prev is None or lvl < prev:
+                                        way_min_lvl[wid] = lvl
+                elem.clear()
+
+        for wid, lvl in way_min_lvl.items():
+            w = ways.get(wid)
+            if not w:
+                continue
+            coords = [nodes[nid] for nid in w[0] if nid in nodes]
+            if len(coords) >= 2:
+                self.geoms.append(LineString(coords))
+                self.levels.append(lvl)
+
+    @staticmethod
+    def _seg_len_km(a: Coord, b: Coord) -> float:
+        cos_lat = math.cos(math.radians((a[1] + b[1]) * 0.5))
+        dx = (b[0] - a[0]) * 111.32 * cos_lat
+        dy = (b[1] - a[1]) * 111.32
+        return math.hypot(dx, dy)
+
+    def _match_point_level(self, lon: float, lat: float, default_level: str) -> str:
+        if self.tree is None:
+            return default_level
+        pt = Point(lon, lat)
+        cand_idxs = self.tree.query(pt.buffer(self.max_deg))
+        if len(cand_idxs) == 0:
+            return default_level
+
+        cos_lat = math.cos(math.radians(lat))
+        best_lvl: Optional[int] = None
+        best_km = self.max_km + 1.0
+        for idx in cand_idxs:
+            idx_i = int(idx)
+            # 用度距离近似换算 km（按纬圈平均缩放）
+            d_deg = self.geoms[idx_i].distance(pt)
+            d_km = d_deg * 111.32 * ((1.0 + cos_lat) * 0.5)
+            lvl = self.levels[idx_i]
+            if d_km <= self.max_km:
+                if (d_km < best_km - 1e-4) or (abs(d_km - best_km) <= 1e-4 and (best_lvl is None or lvl < best_lvl)):
+                    best_km = d_km
+                    best_lvl = lvl
+        return str(best_lvl) if best_lvl is not None else default_level
+
+    def split_outer_chain(
+        self, chain: List[Coord], default_level: str
+    ) -> Tuple[List[Tuple[str, List[Coord]]], List[Coord]]:
+        """对一条外边界折线按最近 OSM 高等级边界线匹配等级，并在切换点自动切分。
+
+        返回: ([(matched_level, sub_chain), ...], transition_points)
+        """
+        n_segs = len(chain) - 1
+        if n_segs <= 0 or self.tree is None:
+            return [(default_level, chain)], []
+
+        seg_lvls: List[str] = []
+        seg_lens: List[float] = []
+        for i in range(n_segs):
+            a, b = chain[i], chain[i + 1]
+            mx, my = (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5
+            seg_lvls.append(self._match_point_level(mx, my, default_level))
+            seg_lens.append(self._seg_len_km(a, b))
+
+        # 轻量去抖：把夹在相同等级之间的极短孤立片段（< 3 段且 < 0.35 km）平滑归并
+        runs: List[List] = []  # [level, start_idx, end_idx_excl, total_km]
+        for i, lvl in enumerate(seg_lvls):
+            if runs and runs[-1][0] == lvl:
+                runs[-1][2] = i + 1
+                runs[-1][3] += seg_lens[i]
+            else:
+                runs.append([lvl, i, i + 1, seg_lens[i]])
+
+        changed = True
+        while changed and len(runs) >= 3:
+            changed = False
+            for r_i in range(1, len(runs) - 1):
+                prev_r, cur_r, next_r = runs[r_i - 1], runs[r_i], runs[r_i + 1]
+                if prev_r[0] == next_r[0] and (cur_r[2] - cur_r[1]) < 3 and cur_r[3] < 0.35:
+                    prev_r[2] = next_r[2]
+                    prev_r[3] += cur_r[3] + next_r[3]
+                    del runs[r_i : r_i + 2]
+                    changed = True
+                    break
+
+        out: List[Tuple[str, List[Coord]]] = []
+        transitions: List[Coord] = []
+        for r_idx, (lvl, s_i, e_i, _) in enumerate(runs):
+            sub_chain = chain[s_i : e_i + 1]
+            out.append((lvl, sub_chain))
+            if r_idx > 0:
+                transitions.append(chain[s_i])
+        return out, transitions
 
 
 Coord = Tuple[float, float]
@@ -89,7 +241,7 @@ def extract_rings(geom) -> List[Tuple[int, bool, List[Coord], bool]]:
     return rings
 
 
-def classify_edge(owners: List[EdgeOwner]) -> Optional[LineMeta]:
+def classify_edge(owners: List[EdgeOwner], outer_level: str = "6") -> Optional[LineMeta]:
     """根据边段归属判定行政级别、层级与标准标识。"""
     # 去重同一要素重复命中
     by_feat: Dict[int, EdgeOwner] = {}
@@ -109,16 +261,18 @@ def classify_edge(owners: List[EdgeOwner]) -> Optional[LineMeta]:
     if len(uniq) == 1:
         o = uniq[0]
         is_enc = o.is_exclave_part or o.is_hole_ring
+        lvl_type, ref_b = OUTER_LEVEL_INFO.get(outer_level, ("区县外边界", "district_outer"))
         label = f"{o.district}({o.town})-外边界"
         ref_name = f"【飞地外界】{label}" if is_enc else label
         return LineMeta(
             layer="town",
-            admin_level="6",
-            level_type="区县外边界",
-            ref_boundary="enclave" if is_enc else "district_outer",
+            admin_level=outer_level,
+            level_type=lvl_type,
+            ref_boundary="enclave" if is_enc else ref_b,
             border_label=label,
             ref_name=ref_name,
             is_enclave=is_enc,
+            is_outer=True,
             left_town=o.town,
             right_town="",
             left_village="",
@@ -152,6 +306,7 @@ def classify_edge(owners: List[EdgeOwner]) -> Optional[LineMeta]:
             border_label=label,
             ref_name=ref_name,
             is_enclave=is_enc,
+            is_outer=False,
             left_town=o1.town,
             right_town=o2.town,
             left_village="",
@@ -175,6 +330,7 @@ def classify_edge(owners: List[EdgeOwner]) -> Optional[LineMeta]:
             border_label=label,
             ref_name=ref_name,
             is_enclave=is_enc,
+            is_outer=False,
             left_town=o1.town,
             right_town=o2.town,
             left_village="",
@@ -198,6 +354,7 @@ def classify_edge(owners: List[EdgeOwner]) -> Optional[LineMeta]:
         border_label=label,
         ref_name=ref_name,
         is_enclave=is_enc,
+        is_outer=False,
         left_town=o1.town,
         right_town=o2.town,
         left_village=v1,
@@ -382,6 +539,23 @@ def main() -> int:
     parser.add_argument("--village-field", default="SQCMC", help="村/社区名称字段（默认 SQCMC）")
     parser.add_argument("--district-name", default=None, help="覆盖区县名称（如将旧称 潼南县 统一为 潼南区）")
     parser.add_argument("--town", action="append", default=[], help="仅保留指定镇街（可重复），默认输出全区")
+    parser.add_argument(
+        "--outer-level",
+        choices=("4", "5", "6"),
+        default=None,
+        help="无 OSM 参考时的默认最外圈行政级别（不传时自动推断：单区县=6，多区县=5）",
+    )
+    parser.add_argument(
+        "--osm-ref",
+        default=None,
+        help="可选：传入现有 *_admin_edit.osm，自动匹配外边界的 OSM 真实等级（4/5/6）并在跨级处切分",
+    )
+    parser.add_argument(
+        "--osm-match-km",
+        type=float,
+        default=3.0,
+        help="外边界匹配 OSM 高等级线的最大半径（km，默认 3.0）",
+    )
     args = parser.parse_args()
 
     src = Path(args.input_geojson)
@@ -392,6 +566,24 @@ def main() -> int:
         raise SystemExit("输入 GeoJSON 无任何要素")
 
     town_filter = set(args.town)
+
+    # 自动推断默认最外圈级别：多区县输入默认 5（市界），单区县输入默认 6（区县界）
+    distinct_districts = {
+        (args.district_name or str((ft.get("properties") or {}).get(args.district_field) or "").strip())
+        for ft in feats
+    }
+    distinct_districts.discard("")
+    default_outer_level = args.outer_level or ("5" if len(distinct_districts) >= 2 else "6")
+
+    osm_matcher: Optional[OsmOuterLevelMatcher] = None
+    if args.osm_ref:
+        osm_ref_path = Path(args.osm_ref)
+        osm_matcher = OsmOuterLevelMatcher(osm_ref_path, max_km=args.osm_match_km)
+        lvl_counts = collections.Counter(osm_matcher.levels)
+        print(
+            f"[OSM-REF] loaded {len(osm_matcher.geoms)} high-level boundary ways from {osm_ref_path.name} "
+            f"(levels={dict(sorted(lvl_counts.items()))}, match_km={args.osm_match_km})"
+        )
 
     # 1. 解析多边形，提取边归属、质心与飞地/内环提示点
     edge_owners: Dict[Edge, List[EdgeOwner]] = collections.defaultdict(list)
@@ -467,7 +659,7 @@ def main() -> int:
     for edge, owners in edge_owners.items():
         if town_filter and not any(o.town in town_filter for o in owners):
             continue
-        meta = classify_edge(owners)
+        meta = classify_edge(owners, outer_level=default_outer_level)
         if meta is None:
             continue
         grouped_edges[meta].append(edge)
@@ -497,28 +689,48 @@ def main() -> int:
         layer_junctions: Set[Coord] = set()
         break_pts = town_junctions if layer == "town" else global_junctions
 
+        extra_transition_pins: Set[Coord] = set()
         for meta, edges in grouped_edges.items():
             if meta.layer != layer:
                 continue
             chains = trace_chains(edges, break_pts)
             for chain in chains:
-                chains_with_meta.append((meta, chain))
-                if chain[0] in break_pts:
-                    layer_junctions.add(chain[0])
-                if chain[-1] in break_pts:
-                    layer_junctions.add(chain[-1])
-                geojson_feats.append({
-                    "type": "Feature",
-                    "properties": {
-                        "boundary": "administrative",
-                        "admin_level": meta.admin_level,
-                        "border_label": meta.border_label,
-                    },
-                    "geometry": {
-                        "type": "LineString",
-                        "coordinates": [[pt[0], pt[1]] for pt in chain],
-                    },
-                })
+                if meta.is_outer and osm_matcher is not None:
+                    sub_parts, transitions = osm_matcher.split_outer_chain(chain, default_outer_level)
+                    extra_transition_pins.update(transitions)
+                else:
+                    sub_parts = [(meta.admin_level, chain)]
+
+                for matched_lvl, sub_chain in sub_parts:
+                    if meta.is_outer and matched_lvl != meta.admin_level:
+                        lvl_type, ref_b = OUTER_LEVEL_INFO.get(
+                            matched_lvl, (meta.level_type, meta.ref_boundary)
+                        )
+                        sub_meta = meta._replace(
+                            admin_level=matched_lvl,
+                            level_type=lvl_type,
+                            ref_boundary="enclave" if meta.is_enclave else ref_b,
+                        )
+                    else:
+                        sub_meta = meta
+
+                    chains_with_meta.append((sub_meta, sub_chain))
+                    if sub_chain[0] in break_pts:
+                        layer_junctions.add(sub_chain[0])
+                    if sub_chain[-1] in break_pts:
+                        layer_junctions.add(sub_chain[-1])
+                    geojson_feats.append({
+                        "type": "Feature",
+                        "properties": {
+                            "boundary": "administrative",
+                            "admin_level": sub_meta.admin_level,
+                            "border_label": sub_meta.border_label,
+                        },
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[pt[0], pt[1]] for pt in sub_chain],
+                        },
+                    })
 
         gj_path = out_dir / f"{args.prefix}_{layer}_boundary_lines.geojson"
         osm_path = out_dir / f"{args.prefix}_{layer}_boundary_ref.osm"
@@ -530,6 +742,8 @@ def main() -> int:
             for jp in layer_junctions:
                 if layer_vertex_deg["town"][jp] >= 3:
                     pins.append((jp, {"ref_boundary_pin": "junction"}))
+            for tp in extra_transition_pins:
+                pins.append((tp, {"ref_boundary_pin": "junction"}))
         else:
             pins.extend(village_pins)
             pins.extend(enclave_pins)
@@ -538,9 +752,11 @@ def main() -> int:
 
         n_nodes, n_ways = write_ref_osm(osm_path, chains_with_meta, pins)
         enclave_ways = sum(1 for m, _ in chains_with_meta if m.is_enclave)
+        lvl_stat = collections.Counter(m.admin_level for m, _ in chains_with_meta)
         print(
             f"[{layer.upper()}] {gj_path.name}: {len(geojson_feats)} lines "
-            f"(enclave/hole={enclave_ways}) | {osm_path.name}: {n_nodes} nodes, {n_ways} ways, {len(pins)} pins"
+            f"(levels={dict(sorted(lvl_stat.items()))}, enclave/hole={enclave_ways}) | "
+            f"{osm_path.name}: {n_nodes} nodes, {n_ways} ways, {len(pins)} pins"
         )
 
     return 0

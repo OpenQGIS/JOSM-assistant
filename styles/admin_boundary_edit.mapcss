@@ -150,7 +150,7 @@ way|z16-.lvl4   { width: 3.6; casing-width: 1.0; }
  * 3. 放大后展开显示全部父关系名：等级|名称1-名称2-...
  * ============================================================================ */
 
-way|z15-.in_boundary_rel.lvl10 {
+way|z17-.in_boundary_rel.lvl10 {
     text: eval(concat("10|", join_list("-", parent_tags("name"))));
     font-size: 11;
     font-weight: bold;
@@ -160,7 +160,7 @@ way|z15-.in_boundary_rel.lvl10 {
     text-offset-y: -2;
 }
 
-way|z14-.in_boundary_rel.lvl8 {
+way|z16-.in_boundary_rel.lvl8 {
     text: eval(concat("8|", join_list("-", parent_tags("name"))));
     font-size: 12;
     font-weight: bold;
@@ -170,7 +170,7 @@ way|z14-.in_boundary_rel.lvl8 {
     text-offset-y: -2;
 }
 
-way|z13-.in_boundary_rel.lvl6 {
+way|z15-.in_boundary_rel.lvl6 {
     text: eval(concat("6|", join_list("-", parent_tags("name"))));
     font-size: 13;
     font-weight: bold;
@@ -180,7 +180,7 @@ way|z13-.in_boundary_rel.lvl6 {
     text-offset-y: -2;
 }
 
-way|z13-.in_boundary_rel.lvl5 {
+way|z15-.in_boundary_rel.lvl5 {
     text: eval(concat("5|", join_list("-", parent_tags("name"))));
     font-size: 13;
     font-weight: bold;
@@ -190,7 +190,7 @@ way|z13-.in_boundary_rel.lvl5 {
     text-offset-y: -2;
 }
 
-way|z12-.in_boundary_rel.lvl4 {
+way|z14-.in_boundary_rel.lvl4 {
     text: eval(concat("4|", join_list("-", parent_tags("name"))));
     font-size: 14;
     font-weight: bold;
@@ -221,7 +221,7 @@ way|z-12[boundary=administrative][!border_label]!.in_boundary_rel   { casing-wid
 way|z13-15[boundary=administrative][!border_label]!.in_boundary_rel { casing-width: 1.6; }
 way|z16-[boundary=administrative][!border_label]!.in_boundary_rel   { casing-width: 2.0; }
 
-way|z14-[boundary=administrative][!border_label]!.in_boundary_rel {
+way|z16-[boundary=administrative][!border_label]!.in_boundary_rel {
     text: eval(concat("⚠未入关系", cond(has_tag_key("admin_level"), concat("(", tag("admin_level"), ")"), "")));
     font-size: 11;
     font-weight: bold;
@@ -231,7 +231,8 @@ way|z14-[boundary=administrative][!border_label]!.in_boundary_rel {
 }
 
 /* 纯线 GeoJSON（带 border_label）：保持清爽细线，仅在放大时显示标注，不套黄框 */
-way|z14-[boundary=administrative][border_label]!.in_boundary_rel {
+way|z16-[boundary=administrative][border_label][admin_level!=10]!.in_boundary_rel,
+way|z17-[boundary=administrative][border_label][admin_level=10]!.in_boundary_rel {
     text: eval(concat(cond(has_tag_key("admin_level"), tag("admin_level"), "?"), "|", tag("border_label")));
     font-size: 11;
     font-weight: bold;
