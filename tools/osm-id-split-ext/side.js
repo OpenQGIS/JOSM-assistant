@@ -214,6 +214,7 @@ function createPane(id, paneElId, mapElId, defaultProv, defaultType, storageKey)
 
   let map = null;
   let layer = null;
+  let cursorMarker = null;
   let currentIsBd = null;
 
   const paneEl = document.getElementById(paneElId);
@@ -235,6 +236,7 @@ function createPane(id, paneElId, mapElId, defaultProv, defaultType, storageKey)
       map.remove();
       map = null;
       layer = null;
+      cursorMarker = null;
     }
     const useBd = isBaiduProv(prov);
     currentIsBd = useBd;
@@ -263,6 +265,14 @@ function createPane(id, paneElId, mapElId, defaultProv, defaultType, storageKey)
       });
     }
     layer = createTileLayer(prov, type).addTo(map);
+    cursorMarker = L.circleMarker([0, 0], {
+      radius: 6,
+      color: '#ffffff',
+      weight: 2,
+      fillColor: '#ff2d55',
+      fillOpacity: 0.9,
+      interactive: false
+    });
 
     map.on('move zoom', () => {
       if (syncing) return;
@@ -275,6 +285,14 @@ function createPane(id, paneElId, mapElId, defaultProv, defaultType, storageKey)
         syncBoth(wLat, wLon, map.getZoom(), id);
       }
     });
+
+    map.on('mousemove', (ev) => {
+      const [wLat, wLon] = currentIsBd
+        ? bd09ToWgs84(ev.latlng.lat, ev.latlng.lng)
+        : gcj02ToWgs84(ev.latlng.lat, ev.latlng.lng);
+      syncCursor(wLat, wLon, id);
+    });
+    map.on('mouseout', () => hideCursor(id));
 
     map.on('click', (ev) => {
       if (!clickToJump) return;
@@ -310,6 +328,19 @@ function createPane(id, paneElId, mapElId, defaultProv, defaultType, storageKey)
     }
   }
 
+  function setCursorWgs(lat, lon) {
+    if (!map || !cursorMarker) return;
+    const pt = currentIsBd ? wgs84ToBd09(lat, lon) : wgs84ToGcj02(lat, lon);
+    cursorMarker.setLatLng(pt);
+    if (!map.hasLayer(cursorMarker)) cursorMarker.addTo(map);
+  }
+
+  function clearCursor() {
+    if (map && cursorMarker && map.hasLayer(cursorMarker)) {
+      map.removeLayer(cursorMarker);
+    }
+  }
+
   provBtns.forEach((b) => {
     b.onclick = () => applySelection(b.dataset.prov, type);
   });
@@ -329,11 +360,23 @@ function createPane(id, paneElId, mapElId, defaultProv, defaultType, storageKey)
   refreshButtons();
   mountMap();
 
-  return { id, setWgsView };
+  return { id, setWgsView, setCursorWgs, clearCursor };
 }
 
 const paneTop = createPane('top', 'paneTop', 'mapTop', 'amap', 'vec', 'osm_split_top_mode');
 const paneBottom = createPane('bottom', 'paneBottom', 'mapBottom', 'bd', 'vec', 'osm_split_bottom_mode');
+
+function syncCursor(lat, lon, source) {
+  if (source !== 'top') paneTop.setCursorWgs(lat, lon);
+  else paneTop.clearCursor();
+  if (source !== 'bottom') paneBottom.setCursorWgs(lat, lon);
+  else paneBottom.clearCursor();
+}
+
+function hideCursor(source) {
+  if (source !== 'top') paneTop.clearCursor();
+  if (source !== 'bottom') paneBottom.clearCursor();
+}
 
 function syncBoth(lat, lon, zoom, source) {
   if (syncing) return;
@@ -349,10 +392,16 @@ function syncBoth(lat, lon, zoom, source) {
   }
 }
 
-// Receive live view updates from native OSM / iD
+// Receive live view & mouse cursor updates from native OSM / iD
 window.addEventListener('message', (ev) => {
-  if (!lockedToId || !ev.data || ev.data.type !== 'OSM_VIEW_UPDATE') return;
-  syncBoth(ev.data.lat, ev.data.lon, ev.data.zoom, 'id');
+  if (!ev.data) return;
+  if (ev.data.type === 'OSM_VIEW_UPDATE' && lockedToId) {
+    syncBoth(ev.data.lat, ev.data.lon, ev.data.zoom, 'id');
+  } else if (ev.data.type === 'OSM_MOUSE_MOVE' && lockedToId) {
+    syncCursor(ev.data.lat, ev.data.lon, 'id');
+  } else if (ev.data.type === 'OSM_MOUSE_LEAVE') {
+    hideCursor('id');
+  }
 });
 
 document.getElementById('btnClickJump').onclick = (e) => {

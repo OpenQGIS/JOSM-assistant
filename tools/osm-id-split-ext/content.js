@@ -139,6 +139,85 @@
   // Poll at 150ms because iD updates hash via history.replaceState (does not always fire hashchange)
   setInterval(() => pushViewToDock(false), 150);
 
+  // Sync mouse cursor from left OSM / iD map to both right-side reference panes in real time
+  function latLonToWorldPx(lat, lon, z) {
+    const world = 256 * Math.pow(2, z);
+    const x = ((lon + 180) / 360) * world;
+    const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+    const sinLat = Math.sin((clampedLat * Math.PI) / 180);
+    const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * world;
+    return [x, y];
+  }
+
+  function worldPxToLatLon(x, y, z) {
+    const world = 256 * Math.pow(2, z);
+    const lon = (x / world) * 360 - 180;
+    const n = Math.PI - (2 * Math.PI * y) / world;
+    const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    return [lat, lon];
+  }
+
+  let mouseRaf = 0;
+  let pendingMouse = null;
+  function emitMouseFromRect(clientX, clientY, rect) {
+    if (!dock.contentWindow || !rect || rect.width <= 0 || rect.height <= 0) return;
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+      dock.contentWindow.postMessage({ type: 'OSM_MOUSE_LEAVE' }, '*');
+      return;
+    }
+    const view = readCurrentIdView();
+    if (!view) return;
+    const dx = clientX - (rect.left + rect.width / 2);
+    const dy = clientY - (rect.top + rect.height / 2);
+    const [cx, cy] = latLonToWorldPx(view.lat, view.lon, view.zoom);
+    const [mLat, mLon] = worldPxToLatLon(cx + dx, cy + dy, view.zoom);
+    pendingMouse = { lat: mLat, lon: mLon };
+    if (!mouseRaf) {
+      mouseRaf = requestAnimationFrame(() => {
+        mouseRaf = 0;
+        if (pendingMouse && dock.contentWindow) {
+          dock.contentWindow.postMessage({ type: 'OSM_MOUSE_MOVE', ...pendingMouse }, '*');
+        }
+      });
+    }
+  }
+
+  // 1) OSM browse page (#map)
+  document.addEventListener('mousemove', (ev) => {
+    const mapEl = document.getElementById('map');
+    if (!mapEl) return;
+    emitMouseFromRect(ev.clientX, ev.clientY, mapEl.getBoundingClientRect());
+  }, { passive: true });
+  document.addEventListener('mouseleave', () => {
+    if (dock.contentWindow) dock.contentWindow.postMessage({ type: 'OSM_MOUSE_LEAVE' }, '*');
+  }, { passive: true });
+
+  // 2) Native iD editor (same-origin iframe#id-embed)
+  function bindIdFrameMouse() {
+    const idFrame = document.querySelector('iframe#id-embed, iframe.id-embed, #content iframe');
+    if (!idFrame || idFrame.__osmSplitMouseBound) return;
+    const attach = () => {
+      try {
+        const doc = idFrame.contentDocument;
+        if (!doc || doc.__osmSplitMouseBound) return;
+        doc.__osmSplitMouseBound = true;
+        doc.addEventListener('mousemove', (ev) => {
+          const surface = doc.querySelector('.main-map, .map-panes, #map, canvas.surface');
+          if (!surface) return;
+          emitMouseFromRect(ev.clientX, ev.clientY, surface.getBoundingClientRect());
+        }, { passive: true });
+        doc.addEventListener('mouseleave', () => {
+          if (dock.contentWindow) dock.contentWindow.postMessage({ type: 'OSM_MOUSE_LEAVE' }, '*');
+        }, { passive: true });
+      } catch (_e) {}
+    };
+    idFrame.__osmSplitMouseBound = true;
+    idFrame.addEventListener('load', attach);
+    attach();
+  }
+  bindIdFrameMouse();
+  setInterval(bindIdFrameMouse, 1000);
+
   // Optional reverse sync: allow side panel button to jump native iD back to a coordinate
   window.addEventListener('message', (ev) => {
     if (!ev.data || ev.data.type !== 'SYNC_TO_ID') return;
