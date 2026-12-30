@@ -19,6 +19,8 @@ JOSM-assistant/
 │   └── sichuan_2026_expressways.json
 ├── docs/                     # 工程规范与防误改红线文档
 │   └── expressway_ref_spec.md
+├── tools/                    # 本地可视化辅助工作台
+│   └── interchange_workbench.html  # OSM / 高德 / 百度三联同步视角核对工作台（自动纠偏，免Key双击即用）
 ├── converters/               # 格式无损互转与逆向合入
 │   ├── pbf_to_osm.py         # .osm.pbf -> .osm (XML)
 │   ├── osm_to_pbf.py         # .osm (XML) -> .osm.pbf

@@ -408,6 +408,7 @@ def main() -> None:
     parser.add_argument("--env-file", default=None, help="密钥文件路径（默认依次自动查找 D:/JOSM-data/keys.txt -> ./keys.txt -> ./.env）")
     parser.add_argument("--delay", type=float, default=0.35, help="每次 API 请求间隔秒数（防 QPS 限流）")
     parser.add_argument("--dry-run", action="store_true", help="仅聚类输出互通中心点，不发起在线 API 请求")
+    parser.add_argument("--export-workbench", action="store_true", help="免 Key 自动导出三联同步工作台 (tools/interchange_workbench.html) 可导入的 JSON 清单")
     args = parser.parse_args()
 
     load_env_file(args.env_file)
@@ -419,6 +420,31 @@ def main() -> None:
             f"links={cl['link_count']:2d} | near={cl['near_place']}",
             flush=True,
         )
+
+    if args.export_workbench:
+        out_dir = args.out_dir or os.path.dirname(os.path.abspath(args.edit_osm))
+        os.makedirs(out_dir, exist_ok=True)
+        stem = os.path.splitext(os.path.basename(args.edit_osm))[0].replace("_edit", "")
+        wb_path = os.path.join(out_dir, f"{stem}_workbench.json")
+        wb_data = {
+            "title": f"{stem} ({len(clusters)})",
+            "items": [
+                {
+                    "id": f"{stem}-{cl['cluster_id']}",
+                    "name": f"{cl['cluster_id']} {cl['near_place'] or '互通'}",
+                    "lat": round(cl["lat"], 6),
+                    "lon": round(cl["lon"], 6),
+                    "note": f"匝道数: {cl['link_count']}",
+                    "osmObj": "",
+                }
+                for cl in clusters
+            ],
+        }
+        with open(wb_path, "w", encoding="utf-8") as f:
+            json.dump(wb_data, f, ensure_ascii=False, indent=2)
+        print(f"\n[WORKBENCH-OK] 已导出三联工作台清单: {wb_path}", flush=True)
+        if args.dry_run:
+            return
 
     if args.dry_run:
         print("\n[--dry-run] 已跳过在线查询。配置 AMAP_KEY / BAIDU_AK / TIANDITU_TK 后去掉 --dry-run 即可拉取。", flush=True)
