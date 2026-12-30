@@ -137,7 +137,12 @@ let bottomMode = 'bd_vec';
 
 function openAmapAtWgs(lat, lon) {
   const [gLat, gLon] = wgs84ToGcj02(lat, lon);
-  window.open(`https://uri.amap.com/marker?position=${gLon.toFixed(6)},${gLat.toFixed(6)}&name=OSM%E7%82%B9%E5%87%BB%E4%BD%8D%E7%BD%AE&coordinate=gaode&callnative=0`, '_blank');
+  const d = 0.015;
+  const geoobj = `${(gLon - d).toFixed(6)}|${(gLat - d).toFixed(6)}|${(gLon + d).toFixed(6)}|${(gLat + d).toFixed(6)}`;
+  window.open(
+    `https://ditu.amap.com/regeo?lng=${gLon.toFixed(6)}&lat=${gLat.toFixed(6)}&name=OSM%E7%82%B9%E5%87%BB%E4%BD%8D%E7%BD%AE&geoobj=${encodeURIComponent(geoobj)}`,
+    '_blank'
+  );
 }
 function openTencentAtWgs(lat, lon) {
   const [gLat, gLon] = wgs84ToGcj02(lat, lon);
