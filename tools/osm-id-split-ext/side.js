@@ -200,7 +200,7 @@ const mapBottom = L.map('mapBottom', {
   maxZoom: 21 + BD_ZOOM_OFFSET,
   zoomControl: true
 });
-const bdVec = new BaiduTileLayer({ sat: false, maxNativeZoom: 19, maxZoom: 22 }).addTo(mapBottom);
+const bdVec = new BaiduTileLayer({ sat: false, maxNativeZoom: 18, maxZoom: 22 }).addTo(mapBottom);
 const bdSat = new BaiduTileLayer({ sat: true, maxNativeZoom: 18, maxZoom: 22 });
 
 function updateLabel() {
