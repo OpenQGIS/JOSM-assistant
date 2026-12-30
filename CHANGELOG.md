@@ -5,6 +5,7 @@
 ## [2026-12-30]
 
 ### 新增
+- **原生 OSM iD 三联分屏联动扩展**（`tools/osm-id-split-ext/`）：Chrome/Edge Manifest V3 扩展（内置离线 Leaflet 规避 OSM CSP 拦截），在 `openstreetmap.org/edit` 单窗口内实现 **左 3/4 原生 iD 编辑器 + 右上 1/8 高德 (GCJ-02) + 右下 1/8 百度 (BD-09/腾讯)**，拖动缩放 iD 时右侧双图自动纠偏实时跟跑，支持一键折叠与反向同步回 iD。
 - **三联同步视角核对工作台**（`tools/interchange_workbench.html`）：单窗口并排展示 **OSM (WGS-84) + 高德 (GCJ-02) + 百度 (BD-09，支持切腾讯备用)** 三块地图，内置精确双向坐标纠偏与百度墨卡托自定义投影，拖动/缩放任意一块视口其余两块毫秒级同步联动；支持直接粘贴 OSM 链接/坐标跳转、一键「iD 编辑当前点」、一键「推给 JOSM (8111)」、高德/百度网页直达及左侧清单进度勾选持久化。
 - **工作台清单免 Key 一键导出**（`filters/interchange_poi_ref.py --export-workbench --dry-run`）：可从任意高速 `.osm` 自动聚出互通中心点并导出 `*_workbench.json`，直接在工作台导入巡检。
 

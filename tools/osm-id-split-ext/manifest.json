@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "OSM iD 三联分屏联动 (左3/4原生iD + 右上高德 + 右下百度)",
+  "version": "1.0.0",
+  "description": "在 OpenStreetMap 原生 iD 编辑器右侧停靠高德(GCJ-02)与百度(BD-09)双视图，拖动缩放 iD 视角时自动纠偏实时同步。",
+  "content_scripts": [
+    {
+      "matches": ["https://www.openstreetmap.org/edit*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["side.html", "side.js", "lib/leaflet.js", "lib/leaflet.css"],
+      "matches": ["https://www.openstreetmap.org/*"]
+    }
+  ]
+}
