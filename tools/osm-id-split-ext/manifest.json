@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "OSM 三联分屏联动 (左3/4 OSM/iD + 右上高德 + 右下百度)",
-  "version": "2.2.0",
-  "description": "兼容 openstreetmap.org 浏览页与原生 iD 编辑页：右侧停靠纯净高德/腾讯(GCJ-02)+百度(BD-09) 1:1 同比例尺实时同步参考窗，点击地图任意位置直接跳转对应官网定位并自动补齐百度缩放级别。",
+  "name": "OSM 分屏对照 (高德/腾讯/百度)",
+  "version": "2.2.1",
+  "description": "在 OpenStreetMap / iD 右侧停靠高德、腾讯、百度同步分屏参考图，支持自由切换底图与点图跳转官网。",
   "content_scripts": [
     {
       "matches": ["https://www.openstreetmap.org/*"],
