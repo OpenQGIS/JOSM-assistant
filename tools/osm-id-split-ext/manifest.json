@@ -1,19 +1,25 @@
 {
   "manifest_version": 3,
-  "name": "OSM iD 三联分屏联动 (左3/4原生iD + 右上高德 + 右下百度)",
-  "version": "1.0.0",
-  "description": "在 OpenStreetMap 原生 iD 编辑器右侧停靠高德(GCJ-02)与百度(BD-09)双视图，拖动缩放 iD 视角时自动纠偏实时同步。",
+  "name": "OSM 三窗分屏联动 (左3/4 OSM/iD + 右上高德官网 + 右下百度官网)",
+  "version": "2.0.0",
+  "description": "兼容 openstreetmap.org 浏览页与原生 iD 编辑页：一键将屏幕平铺为左3/4 OSM + 右上1/8原版高德官网 + 右下1/8原版百度官网，支持自动纠偏与视角同步。",
+  "permissions": ["tabs"],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://www.openstreetmap.org/edit*"],
+      "matches": ["https://www.openstreetmap.org/*"],
       "js": ["content.js"],
       "run_at": "document_idle"
     }
   ],
-  "web_accessible_resources": [
-    {
-      "resources": ["side.html", "side.js", "lib/leaflet.js", "lib/leaflet.css"],
-      "matches": ["https://www.openstreetmap.org/*"]
+  "commands": {
+    "sync-views": {
+      "suggested_key": {
+        "default": "Alt+S"
+      },
+      "description": "同步当前 OSM 视角到右上高德和右下百度小窗"
     }
-  ]
+  }
 }
