@@ -135,6 +135,29 @@ def classify_edge(owners: List[EdgeOwner]) -> Optional[LineMeta]:
         or o2.is_hole_ring
     )
 
+    if o1.district != o2.district:
+        p1, p2 = sorted([(o1.district, o1.town), (o2.district, o2.town)])
+        label = f"{p1[0]}({p1[1]})-{p2[0]}({p2[1]})"
+        if o1.is_hole_ring or o2.is_hole_ring:
+            ref_name = f"【内环】{label}"
+        elif o1.is_exclave_part or o2.is_exclave_part:
+            ref_name = f"【飞地】{label}"
+        else:
+            ref_name = label
+        return LineMeta(
+            layer="town",
+            admin_level="6",
+            level_type="区县界",
+            ref_boundary="enclave" if is_enc else "district_outer",
+            border_label=label,
+            ref_name=ref_name,
+            is_enclave=is_enc,
+            left_town=o1.town,
+            right_town=o2.town,
+            left_village="",
+            right_village="",
+        )
+
     if o1.town != o2.town:
         t1, t2 = sorted([o1.town, o2.town])
         label = f"{t1}-{t2}"

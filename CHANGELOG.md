@@ -12,6 +12,10 @@
 - **工作台清单免 Key 一键导出**（`filters/interchange_poi_ref.py --export-workbench --dry-run`）：可从任意高速 `.osm` 自动聚出互通中心点并导出 `*_workbench.json`，直接在工作台导入巡检。
 
 ### 改进
+- **行政边界样式清爽化与多区县拆线支持**（`styles/admin_boundary_edit.mapcss`、`styles/josm_edit_ref.mapcss`、`filters/admin_boundary_ref.py`）：
+  - 移除未入关系孤立线的粗黄虚线外框（`casing-dashes`），改为柔和浅黄细实光晕且不误伤纯线 GeoJSON（`border_label`），整体收细各级别边界线宽与参考线宽度并禁用虚线空隙底色串色。
+  - 修正参考样式不限缩放级别隐藏节点的问题：改为低缩放（`z-15`）隐藏普通折点，放大至 `z16+` 清晰恢复编辑层/GeoJSON 折点与交汇圆点（`major-z-index: 4.95` 置顶），`z17+` 同步显示只读参考层淡灰折点。
+  - `admin_boundary_ref.py` 支持地级市多区县输入，自动区分跨区县界（`admin_level=6` / `district_outer`）与镇街界（`admin_level=8`）。
 - **在建连接路/匝道与低等级路宽度分级**（`styles/better-id-layer.mapcss`）：
   - 在建连接路/匝道（`highway=construction` 且 `construction=*_link`）宽度对齐已建成匝道（`z16+` 为 `4`、`z15` 为 `1.73`、`z-14` 为 `1`），收紧虚线步长（`7,7` / `5,5` / `3,3`），并同步归入 `z17+` 匝道标注门槛。
   - 在建低等级路（`construction=service|footway|cycleway|path|track`）收细至 `3 / 1.5 / 1`。

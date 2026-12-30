@@ -203,89 +203,98 @@ node[ref_poi="services"] {
  * 深紫红=区县外边界，琥珀橙=镇街界(8级)，青蓝=村/社区界(10级)，亮洋红=飞地/内环
  * ============================================================================ */
 
-/* 只读参考边界线的普通折点全部隐藏（配合 canvas default-points: false 彻底消除黄方框） */
+/* 仅在低缩放（z-15）隐藏边界参考线的普通折点；放大到 z16+ 恢复可见，不误杀纯线 GeoJSON 节点 */
 canvas {
     default-points: false;
 }
 
-way[ref_boundary] > node!:tagged!:selected,
-way[border_label] > node!:tagged!:selected {
+way[ref_boundary] > node|z-15!:tagged!:selected,
+way[border_label] > node|z-15!:tagged!:selected {
     symbol-shape: none;
+}
+
+way[ref_boundary] > node|z17-!:tagged!:selected {
+    symbol-shape: square;
+    symbol-size: 3.5;
+    symbol-fill-color: #FFFFFF;
+    symbol-stroke-color: #777777;
+    symbol-stroke-width: 1;
+    major-z-index: 4.90;
 }
 
 /* 区县外边界（admin_level=6 / 接边省界处注意保留 OSM 4级） */
 way[ref_boundary="district_outer"] {
-    color: #991155;
-    width: 6;
-    opacity: 0.70;
-    dashes: 14, 6;
+    color: #AD1457;
+    width: 2.6;
+    opacity: 0.72;
+    dashes: 10, 5;
     casing-color: #FFFFFF;
-    casing-width: 1;
-    casing-opacity: 0.55;
+    casing-width: 0.6;
+    casing-opacity: 0.45;
     z-index: 12;
 }
 way|z12-[ref_boundary="district_outer"] {
     text: tag("name");
-    font-size: 12;
+    font-size: 11;
     font-weight: bold;
-    text-color: #770044;
+    text-color: #880E4F;
     text-halo-color: #FFFFFF;
-    text-halo-radius: 2;
+    text-halo-radius: 1.8;
 }
 
 /* 镇街界（admin_level=8） */
 way[ref_boundary="town"] {
-    color: #FF7700;
-    width: 5;
-    opacity: 0.75;
-    casing-color: #663300;
-    casing-width: 1;
-    casing-opacity: 0.50;
+    color: #FB8C00;
+    width: 2.2;
+    opacity: 0.78;
+    casing-color: #FFFFFF;
+    casing-width: 0.5;
+    casing-opacity: 0.45;
     z-index: 11;
 }
 way|z13-[ref_boundary="town"] {
     text: tag("name");
-    font-size: 12;
+    font-size: 11;
     font-weight: bold;
-    text-color: #994400;
+    text-color: #BF360C;
     text-halo-color: #FFFFFF;
-    text-halo-radius: 2;
+    text-halo-radius: 1.8;
 }
 
 /* 村 / 社区界（admin_level=10） */
 way[ref_boundary="village"] {
-    color: #0099CC;
-    width: 3;
-    opacity: 0.65;
-    dashes: 8, 5;
+    color: #00ACC1;
+    width: 1.6;
+    opacity: 0.70;
+    dashes: 7, 5;
     z-index: 9;
 }
 way|z15-[ref_boundary="village"] {
     text: tag("name");
-    font-size: 11;
-    text-color: #005577;
+    font-size: 10;
+    text-color: #006064;
     text-halo-color: #FFFFFF;
-    text-halo-radius: 2;
+    text-halo-radius: 1.5;
 }
 
-/* 飞地 / 内环边界（高优先级醒目洋红双色描边点划线） */
+/* 飞地 / 内环边界（高优先级醒目洋红细点划线，去厚黄外框） */
 way[ref_boundary="enclave"] {
-    color: #FF00AA;
-    width: 5;
+    color: #E91E63;
+    width: 2.4;
     opacity: 0.88;
-    dashes: 10, 4, 3, 4;
-    casing-color: #FFEE00;
-    casing-width: 2;
-    casing-opacity: 0.80;
+    dashes: 8, 4, 2, 4;
+    casing-color: #FFFFFF;
+    casing-width: 0.8;
+    casing-opacity: 0.70;
     z-index: 15;
 }
 way|z13-[ref_boundary="enclave"] {
     text: tag("name");
-    font-size: 12;
+    font-size: 11;
     font-weight: bold;
-    text-color: #AA0066;
-    text-halo-color: #FFFFAA;
-    text-halo-radius: 2.5;
+    text-color: #AD1457;
+    text-halo-color: #FFFFFF;
+    text-halo-radius: 2;
 }
 
 /* 低缩放级别彻底隐藏所有边界参考点（压制 better-id-layer 的 node { text: auto; } 与 node:tagged） */
