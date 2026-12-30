@@ -203,6 +203,15 @@ node[ref_poi="services"] {
  * 深紫红=区县外边界，琥珀橙=镇街界(8级)，青蓝=村/社区界(10级)，亮洋红=飞地/内环
  * ============================================================================ */
 
+/* 只读参考边界线的普通折点全部隐藏（彻底消除缩小时满屏黄点毛毛虫） */
+way[ref_boundary] > node!:tagged!:selected,
+way[border_label] > node!:tagged!:selected {
+    symbol-shape: none;
+    symbol-size: 0;
+    symbol-fill-opacity: 0;
+    symbol-stroke-opacity: 0;
+}
+
 /* 区县外边界（admin_level=6 / 接边省界处注意保留 OSM 4级） */
 way[ref_boundary="district_outer"] {
     color: #991155;

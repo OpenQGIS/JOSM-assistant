@@ -7,6 +7,7 @@ meta {
 
 /* ============================================================================
  * 0. 屏蔽 better-id-layer.mapcss 的 ::core_boundary 蓝白底线，防止重影串色
+ *    并在缩小时（z15 及以下）隐藏边界线上的普通未选中折点（彻底消除满屏黄点）
  * ============================================================================ */
 way[boundary=administrative]::core_boundary,
 relation[boundary=administrative] > way::core_boundary {
@@ -14,6 +15,14 @@ relation[boundary=administrative] > way::core_boundary {
     casing-opacity: 0;
     width: 0;
     casing-width: 0;
+}
+
+way[boundary=administrative] > node|z-15!:tagged!:selected,
+relation[type=boundary] > way > node|z-15!:tagged!:selected {
+    symbol-shape: none;
+    symbol-size: 0;
+    symbol-fill-opacity: 0;
+    symbol-stroke-opacity: 0;
 }
 
 /* ============================================================================
