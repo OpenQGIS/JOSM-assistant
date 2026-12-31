@@ -218,9 +218,30 @@
   bindIdFrameMouse();
   setInterval(bindIdFrameMouse, 1000);
 
-  // Optional reverse sync: allow side panel button to jump native iD back to a coordinate
+  // Optional reverse sync & iD label enhancer toggle relay
+  let idLabelEnabled = true;
+
+  function pushIdLabelToggle() {
+    const idFrame = document.querySelector('iframe#id-embed, iframe.id-embed, #content iframe');
+    if (idFrame && idFrame.contentWindow) {
+      try {
+        idFrame.contentWindow.postMessage({ type: 'OSM_ID_LABEL_TOGGLE', enabled: idLabelEnabled }, '*');
+      } catch (_e) {}
+    }
+  }
+
   window.addEventListener('message', (ev) => {
-    if (!ev.data || ev.data.type !== 'SYNC_TO_ID') return;
+    if (!ev.data) return;
+    if (ev.data.type === 'OSM_ID_LABEL_READY') {
+      pushIdLabelToggle();
+      return;
+    }
+    if (ev.data.type === 'ID_LABEL_TOGGLE') {
+      idLabelEnabled = Boolean(ev.data.enabled);
+      pushIdLabelToggle();
+      return;
+    }
+    if (ev.data.type !== 'SYNC_TO_ID') return;
     const { lat, lon, zoom } = ev.data;
     const z = Math.round(zoom || 16);
     const newHash = `#map=${z}/${lat.toFixed(5)}/${lon.toFixed(5)}`;

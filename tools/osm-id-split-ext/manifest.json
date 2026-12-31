@@ -1,12 +1,25 @@
 {
   "manifest_version": 3,
   "name": "OSM 分屏对照 (高德/腾讯/百度)",
-  "version": "2.3.0",
-  "description": "在 OpenStreetMap / iD 右侧停靠高德、腾讯、百度同步分屏参考图，支持自由切换底图与点图跳转官网。",
+  "version": "2.4.0",
+  "description": "在 OpenStreetMap / iD 右侧停靠高德、腾讯、百度同步分屏参考图，并增强 iD 路名/桥隧名标注与缺漏警示。",
   "content_scripts": [
     {
       "matches": ["https://www.openstreetmap.org/*"],
       "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.openstreetmap.org/*"],
+      "css": ["id_label_enhancer.css"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.openstreetmap.org/*"],
+      "js": ["id_label_enhancer.js"],
+      "all_frames": true,
+      "world": "MAIN",
       "run_at": "document_idle"
     },
     {

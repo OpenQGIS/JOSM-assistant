@@ -404,6 +404,25 @@ window.addEventListener('message', (ev) => {
   }
 });
 
+const ID_BRGTUN_KEY = 'osm_split_id_brgtun_enabled';
+let idBrgTunEnabled = true;
+try {
+  const saved = localStorage.getItem(ID_BRGTUN_KEY);
+  if (saved === '0') idBrgTunEnabled = false;
+} catch (_e) {}
+
+const btnBrgTun = document.getElementById('btnBrgTun');
+function syncBrgTunState() {
+  btnBrgTun.classList.toggle('active', idBrgTunEnabled);
+  window.parent.postMessage({ type: 'ID_LABEL_TOGGLE', enabled: idBrgTunEnabled }, '*');
+}
+btnBrgTun.onclick = () => {
+  idBrgTunEnabled = !idBrgTunEnabled;
+  try { localStorage.setItem(ID_BRGTUN_KEY, idBrgTunEnabled ? '1' : '0'); } catch (_e) {}
+  syncBrgTunState();
+};
+syncBrgTunState();
+
 document.getElementById('btnClickJump').onclick = (e) => {
   clickToJump = !clickToJump;
   e.target.classList.toggle('active', clickToJump);

@@ -1,0 +1,7 @@
+/* Injected by Chrome Extension (bypasses page CSP) to ensure font-size & weight override iD defaults */
+g.osm-qa-overlay-labels text.osm-qa-halo,
+g.osm-qa-overlay-labels text.osm-qa-fill {
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif !important;
+  font-weight: 700 !important;
+  pointer-events: none !important;
+}
