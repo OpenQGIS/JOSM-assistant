@@ -2,6 +2,20 @@
 
 本项目所有重要变更均记录在此文件中。
 
+## [2026-12-31]
+
+### 新增
+- **行政区划边界编辑快捷手册**（`docs/admin_boundary_edit_guide.md`）：沉淀五步编辑流程、常用 CLI 命令、中国 `admin_level` 4/5/6/8/10 对照表与关系标签模板、`admin_centre` vs `label` 节点规范、JOSM 高频快捷键、查找表达式与批量上传避坑清单。
+- **项目级工作流 Skill**（`.agents/skills/osm-admin-boundary-workflow/SKILL.md`）：固化省村界提取、拓扑修复、外边界等级匹配、乡镇属性查询与边界 MapCSS 红线。
+
+### 改进
+- **行政边界拓扑清理与连续拼链重构**（`filters/admin_boundary_ref.py`）：
+  - 内置 `--clean-topology` 平面拓扑修复，自动吸收相邻面微缝及原始 SHP 自带的 `< 500 m²` 极小跨镇/村孤立次部件，并剔除 `< 5m` 悬空毛刺与微缝碎环；
+  - 镇级与村级飞地/内环判定彻底解耦（镇级基于融合镇面按 `≥ 0.01 km²` 独立判定），拼链严格按 `(layer, admin_level, is_outer, border_label)` 纯拓扑归属键分组，彻底消灭平直界线中间伪飞地截断与微三角断点。
+- **未入关系边界“灰白未点亮 / 彩色已点亮”强对比与镇名缩放提前**（`styles/admin_boundary_edit.mapcss`、`styles/josm_edit_ref.mapcss`）：
+  - 所有尚未加入 `type=boundary` 关系的边界线（含刚从 GeoJSON 粘贴进来仍带 `border_label` 的线）统一渲染为清爽浅银白短虚线，入关系后立即点亮为饱满彩色，全县总览即可秒辨进度；
+  - 参考层镇街质心名提前至 `z12+`、镇街界沿线名提前至 `z15+` 显示。
+
 ## [2026-12-30]
 
 ### 新增

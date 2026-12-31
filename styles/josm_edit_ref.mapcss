@@ -292,7 +292,7 @@ way[ref_boundary="town"] {
     casing-opacity: 0.45;
     z-index: 11;
 }
-way|z16-[ref_boundary="town"] {
+way|z15-[ref_boundary="town"] {
     text: tag("name");
     font-size: 11;
     font-weight: bold;
@@ -337,8 +337,9 @@ way|z15-[ref_boundary="enclave"] {
     text-halo-radius: 2;
 }
 
-/* 低缩放级别彻底隐藏所有边界参考点（压制 better-id-layer 的 node { text: auto; } 与 node:tagged） */
-node|z-12[ref_boundary_pin] {
+/* 低缩放级别彻底隐藏边界参考点（镇名质心提前到 z12+ 显示，其余参考点保持 z13+ 起显示） */
+node|z-11[ref_boundary_pin],
+node|z-12[ref_boundary_pin][ref_boundary_pin!="town"] {
     symbol-shape: none;
     symbol-size: 0;
     symbol-fill-opacity: 0;
@@ -367,8 +368,8 @@ node|z13-[ref_boundary_pin="enclave"] {
     text-offset-y: -15;
 }
 
-/* 镇街名称质心底标（z13+ 显示，缩小时不密集） */
-node|z13-[ref_boundary_pin="town"] {
+/* 镇街名称质心底标（z12+ 显示，看全县总览即可一眼辨认镇名） */
+node|z12-[ref_boundary_pin="town"] {
     symbol-shape: circle;
     symbol-size: 5;
     symbol-fill-color: #FF7700;

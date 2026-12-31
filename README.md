@@ -20,7 +20,8 @@ JOSM-assistant/
 ├── configs/                  # 项目级高速走廊配置范例
 │   └── sichuan_2026_expressways.json
 ├── docs/                     # 工程规范与防误改红线文档
-│   └── expressway_ref_spec.md
+│   ├── expressway_ref_spec.md
+│   └── admin_boundary_edit_guide.md
 ├── tools/                    # 本地可视化辅助工作台与浏览器扩展
 │   ├── interchange_workbench.html  # OSM / 高德 / 百度三联同步视角核对工作台（自动纠偏，免Key双击即用）
 │   └── osm-id-split-ext/           # Chrome/Edge 扩展 v2.1：左3/4 OSM/iD + 右上纯净高德 + 右下纯净百度实时联动（单击地图跳转官网）

@@ -201,42 +201,47 @@ way|z14-.in_boundary_rel.lvl4 {
 }
 
 /* ============================================================================
- * 4. 未入关系的孤立边界线（仅针对正式 OSM 孤立线，不误伤纯线 GeoJSON）
- *    改用柔和浅黄细实光晕，彻底消除虚线套粗黄虚线的“毛毛虫”锯齿感
+ * 4. 未入关系的边界线（含刚从 GeoJSON 粘贴进来尚未建关系的线）
+ *    采用“灰白短虚线 = 待建关系 / 彩色 = 已入关系”的强对比点亮模式：
+ *    粘贴全县边界后未建关系的均为清爽浅银灰短虚线，每建好一个关系立即点亮成对应彩色
  * ============================================================================ */
 
-way[boundary=administrative][!admin_level][!border_label]!.in_boundary_rel {
-    color: #E53935;
-    width: 2.2;
+way[boundary=administrative]!.in_boundary_rel {
+    color: #ECEFF1;
+    opacity: 0.88;
+    dashes-background-opacity: 0;
+    casing-color: #37474F;
+    casing-opacity: 0.72;
+    casing-dashes: none;
+    z-index: 11;
+}
+way|z-12[boundary=administrative]!.in_boundary_rel   { width: 1.2; casing-width: 0.5; dashes: 4, 4; }
+way|z13-15[boundary=administrative]!.in_boundary_rel { width: 1.6; casing-width: 0.5; dashes: 5, 5; }
+way|z16-[boundary=administrative]!.in_boundary_rel   { width: 2.0; casing-width: 0.6; dashes: 6, 5; }
+
+/* 既未入关系又缺少 admin_level 的异常线：暗红细虚线提醒 */
+way[boundary=administrative][!admin_level]!.in_boundary_rel {
+    color: #EF5350;
+    casing-color: #FFFFFF;
+    width: 2.0;
+    casing-width: 0.6;
+    dashes: 4, 4;
     z-index: 15;
 }
 
-way[boundary=administrative][!border_label]!.in_boundary_rel {
-    casing-color: #FFD54F;
-    casing-opacity: 0.78;
-    casing-dashes: none;
-    z-index: 18;
-}
-way|z-12[boundary=administrative][!border_label]!.in_boundary_rel   { casing-width: 1.2; }
-way|z13-15[boundary=administrative][!border_label]!.in_boundary_rel { casing-width: 1.6; }
-way|z16-[boundary=administrative][!border_label]!.in_boundary_rel   { casing-width: 2.0; }
-
-way|z16-[boundary=administrative][!border_label]!.in_boundary_rel {
-    text: eval(concat("⚠未入关系", cond(has_tag_key("admin_level"), concat("(", tag("admin_level"), ")"), "")));
+/* 放大后显示带 ○ 前缀的待建关系提示（有 border_label 直接显镇/村名，无则显未入关系） */
+way|z16-[boundary=administrative][admin_level!=10]!.in_boundary_rel,
+way|z17-[boundary=administrative][admin_level=10]!.in_boundary_rel {
+    text: eval(
+        cond(
+            has_tag_key("border_label"),
+            concat("○", cond(has_tag_key("admin_level"), tag("admin_level"), "?"), "|", tag("border_label")),
+            concat("○未入关系", cond(has_tag_key("admin_level"), concat("(", tag("admin_level"), ")"), ""))
+        )
+    );
     font-size: 11;
     font-weight: bold;
-    text-color: #C62828;
-    text-halo-color: #FFFDE7;
-    text-halo-radius: 2;
-}
-
-/* 纯线 GeoJSON（带 border_label）：保持清爽细线，仅在放大时显示标注，不套黄框 */
-way|z16-[boundary=administrative][border_label][admin_level!=10]!.in_boundary_rel,
-way|z17-[boundary=administrative][border_label][admin_level=10]!.in_boundary_rel {
-    text: eval(concat(cond(has_tag_key("admin_level"), tag("admin_level"), "?"), "|", tag("border_label")));
-    font-size: 11;
-    font-weight: bold;
-    text-color: #5D4037;
+    text-color: #455A64;
     text-halo-color: #FFFFFF;
     text-halo-radius: 2;
 }

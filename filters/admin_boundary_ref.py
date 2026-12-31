@@ -26,9 +26,9 @@ import xml.sax.saxutils as saxutils
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
-from shapely import STRtree
-from shapely.geometry import LineString, Point, shape
-from shapely.ops import unary_union
+from shapely import STRtree, set_precision
+from shapely.geometry import LineString, Point, Polygon as ShpPolygon, mapping, shape
+from shapely.ops import polygonize, unary_union
 
 
 OUTER_LEVEL_INFO: Dict[str, Tuple[str, str]] = {
@@ -217,11 +217,139 @@ def canonical_edge(p1: Coord, p2: Coord) -> Edge:
     return (p1, p2) if p1 < p2 else (p2, p1)
 
 
-def extract_rings(geom) -> List[Tuple[int, bool, List[Coord], bool]]:
+def approx_area_km2(geom) -> float:
+    """近似计算 WGS-84 几何面积（km²），用于过滤亚米级微缝假飞地。"""
+    if geom.is_empty:
+        return 0.0
+    lat = geom.representative_point().y
+    cos_lat = math.cos(math.radians(lat))
+    return float(geom.area) * 111.32 * 111.32 * max(cos_lat, 0.1)
+
+
+def chain_len_m(chain: List[Coord]) -> float:
+    """计算折线近似长度（米）。"""
+    if len(chain) < 2:
+        return 0.0
+    total = 0.0
+    for a, b in zip(chain, chain[1:]):
+        cos_lat = math.cos(math.radians((a[1] + b[1]) * 0.5))
+        dx = (b[0] - a[0]) * 111320.0 * cos_lat
+        dy = (b[1] - a[1]) * 111320.0
+        total += math.hypot(dx, dy)
+    return total
+
+
+def clean_planar_features(
+    feats: List[dict],
+    sliver_max_km2: float = 0.05,
+    tiny_part_max_km2: float = 0.0005,
+) -> List[dict]:
+    """平面拓扑修复：通过 unary_union + polygonize 消除相邻多边形间的不共点、微缝与极小孤立碎片。"""
+    orig_geoms = []
+    orig_props = []
+    boundaries = []
+    for ft in feats:
+        g = set_precision(shape(ft["geometry"]).buffer(0), 1e-6)
+        if g.is_empty:
+            continue
+        orig_geoms.append(g)
+        orig_props.append(ft.get("properties") or {})
+        boundaries.append(g.boundary)
+
+    if not orig_geoms:
+        return feats
+
+    noded = unary_union(boundaries)
+    faces = list(polygonize(noded))
+    tree = STRtree(orig_geoms)
+    owner_faces: Dict[int, list] = collections.defaultdict(list)
+    sliver_cnt = 0
+
+    for face in faces:
+        area_km2 = approx_area_km2(face)
+        pt = face.representative_point()
+        best_idx: Optional[int] = None
+        for idx in tree.query(pt):
+            if orig_geoms[int(idx)].contains(pt):
+                best_idx = int(idx)
+                break
+        if best_idx is None and area_km2 < sliver_max_km2:
+            sliver_cnt += 1
+            best_len = -1.0
+            for idx in tree.query(face.buffer(1e-5)):
+                shared = face.boundary.intersection(orig_geoms[int(idx)].boundary).length
+                if shared > best_len:
+                    best_len = shared
+                    best_idx = int(idx)
+        if best_idx is not None:
+            owner_faces[best_idx].append(face)
+
+    # 第二轮：吸收原始 SHP 自带的极小孤立次部件（< tiny_part_max_km2，如 1m² 跨镇微三角碎片）
+    merged_by_idx: Dict[int, object] = {}
+    tiny_orphans: List[Tuple[int, object]] = []
+    for idx, f_list in sorted(owner_faces.items()):
+        m = unary_union(f_list).buffer(0)
+        if m.is_empty:
+            continue
+        if m.geom_type == "MultiPolygon" and len(m.geoms) > 1:
+            parts = sorted(list(m.geoms), key=lambda g: g.area, reverse=True)
+            kept = [parts[0]]
+            for part in parts[1:]:
+                if approx_area_km2(part) < tiny_part_max_km2:
+                    tiny_orphans.append((idx, part))
+                else:
+                    kept.append(part)
+            merged_by_idx[idx] = unary_union(kept).buffer(0)
+        else:
+            merged_by_idx[idx] = m
+
+    absorbed_tiny = 0
+    if tiny_orphans:
+        valid_idxs = sorted(merged_by_idx.keys())
+        valid_geoms = [merged_by_idx[i] for i in valid_idxs]
+        main_tree = STRtree(valid_geoms)
+        extra_adds: Dict[int, list] = collections.defaultdict(list)
+        for src_idx, part in tiny_orphans:
+            best_nbr: Optional[int] = None
+            best_len = 0.0
+            for t_i in main_tree.query(part.buffer(1e-5)):
+                cand_idx = valid_idxs[int(t_i)]
+                if cand_idx == src_idx:
+                    continue
+                shared = part.boundary.intersection(valid_geoms[int(t_i)].boundary).length
+                if shared > best_len:
+                    best_len = shared
+                    best_nbr = cand_idx
+            if best_nbr is not None:
+                extra_adds[best_nbr].append(part)
+                absorbed_tiny += 1
+            else:
+                extra_adds[src_idx].append(part)
+        for dst_idx, p_list in extra_adds.items():
+            merged_by_idx[dst_idx] = unary_union([merged_by_idx[dst_idx]] + p_list).buffer(0)
+
+    cleaned = []
+    for idx in sorted(merged_by_idx.keys()):
+        merged = merged_by_idx[idx]
+        if merged.is_empty:
+            continue
+        cleaned.append({
+            "type": "Feature",
+            "properties": orig_props[idx],
+            "geometry": mapping(merged),
+        })
+    print(
+        f"[CLEAN-TOPOLOGY] {len(feats)} feats -> {len(faces)} faces, "
+        f"absorbed {sliver_cnt} gap-slivers + {absorbed_tiny} tiny-parts (<{tiny_part_max_km2*1e6:.0f} m²)"
+    )
+    return cleaned
+
+
+def extract_rings(geom, min_exclave_km2: float = 0.0005) -> List[Tuple[int, bool, List[Coord], bool]]:
     """从 Polygon / MultiPolygon 提取全部环。
 
     返回列表元素: (part_idx, is_exclave_part, ring_coords, is_hole_ring)
-    多部件按面积降序排列，第 0 块为主块，其余视为外飞地 (is_exclave_part=True)。
+    多部件按面积降序排列，仅面积 >= min_exclave_km2 的次部件视为真实外飞地。
     """
     if geom.geom_type == "Polygon":
         parts = [geom]
@@ -232,17 +360,23 @@ def extract_rings(geom) -> List[Tuple[int, bool, List[Coord], bool]]:
 
     rings: List[Tuple[int, bool, List[Coord], bool]] = []
     for part_idx, poly in enumerate(parts):
-        is_exclave = part_idx > 0
+        is_exclave = (part_idx > 0) and (approx_area_km2(poly) >= min_exclave_km2)
         ext = [qpt(c) for c in poly.exterior.coords]
         rings.append((part_idx, is_exclave, ext, False))
         for interior in poly.interiors:
+            is_real_hole = approx_area_km2(ShpPolygon(interior)) >= min_exclave_km2
             hole = [qpt(c) for c in interior.coords]
-            rings.append((part_idx, is_exclave, hole, True))
+            rings.append((part_idx, is_exclave, hole, is_real_hole))
     return rings
 
 
 def classify_edge(owners: List[EdgeOwner], outer_level: str = "6") -> Optional[LineMeta]:
-    """根据边段归属判定行政级别、层级与标准标识。"""
+    """根据边段归属判定行政级别、层级与标准标识。
+
+    注意：
+    - 镇级层 (layer="town") 不再继承村级飞地/内环标记，镇级飞地由融合后的镇级面单独判定；
+    - 拼链阶段按纯拓扑归属键分组，避免连续边界在中间被截断。
+    """
     # 去重同一要素重复命中
     by_feat: Dict[int, EdgeOwner] = {}
     for o in owners:
@@ -260,18 +394,16 @@ def classify_edge(owners: List[EdgeOwner], outer_level: str = "6") -> Optional[L
 
     if len(uniq) == 1:
         o = uniq[0]
-        is_enc = o.is_exclave_part or o.is_hole_ring
         lvl_type, ref_b = OUTER_LEVEL_INFO.get(outer_level, ("区县外边界", "district_outer"))
         label = f"{o.district}({o.town})-外边界"
-        ref_name = f"【飞地外界】{label}" if is_enc else label
         return LineMeta(
             layer="town",
             admin_level=outer_level,
             level_type=lvl_type,
-            ref_boundary="enclave" if is_enc else ref_b,
+            ref_boundary=ref_b,
             border_label=label,
-            ref_name=ref_name,
-            is_enclave=is_enc,
+            ref_name=label,
+            is_enclave=False,
             is_outer=True,
             left_town=o.town,
             right_town="",
@@ -282,30 +414,18 @@ def classify_edge(owners: List[EdgeOwner], outer_level: str = "6") -> Optional[L
     # 2 个及以上归属面（正常拓扑为 2）
     uniq.sort(key=lambda x: (x.town, x.village))
     o1, o2 = uniq[0], uniq[1]
-    is_enc = (
-        o1.is_exclave_part
-        or o2.is_exclave_part
-        or o1.is_hole_ring
-        or o2.is_hole_ring
-    )
 
     if o1.district != o2.district:
         p1, p2 = sorted([(o1.district, o1.town), (o2.district, o2.town)])
         label = f"{p1[0]}({p1[1]})-{p2[0]}({p2[1]})"
-        if o1.is_hole_ring or o2.is_hole_ring:
-            ref_name = f"【内环】{label}"
-        elif o1.is_exclave_part or o2.is_exclave_part:
-            ref_name = f"【飞地】{label}"
-        else:
-            ref_name = label
         return LineMeta(
             layer="town",
             admin_level="6",
             level_type="区县界",
-            ref_boundary="enclave" if is_enc else "district_outer",
+            ref_boundary="district_outer",
             border_label=label,
-            ref_name=ref_name,
-            is_enclave=is_enc,
+            ref_name=label,
+            is_enclave=False,
             is_outer=False,
             left_town=o1.town,
             right_town=o2.town,
@@ -316,20 +436,14 @@ def classify_edge(owners: List[EdgeOwner], outer_level: str = "6") -> Optional[L
     if o1.town != o2.town:
         t1, t2 = sorted([o1.town, o2.town])
         label = f"{t1}-{t2}"
-        if o1.is_hole_ring or o2.is_hole_ring:
-            ref_name = f"【内环】{label}"
-        elif o1.is_exclave_part or o2.is_exclave_part:
-            ref_name = f"【飞地】{label}"
-        else:
-            ref_name = label
         return LineMeta(
             layer="town",
             admin_level="8",
             level_type="镇街界",
-            ref_boundary="enclave" if is_enc else "town",
+            ref_boundary="town",
             border_label=label,
-            ref_name=ref_name,
-            is_enclave=is_enc,
+            ref_name=label,
+            is_enclave=False,
             is_outer=False,
             left_town=o1.town,
             right_town=o2.town,
@@ -340,6 +454,12 @@ def classify_edge(owners: List[EdgeOwner], outer_level: str = "6") -> Optional[L
     # 同镇不同村
     v1, v2 = sorted([o1.village, o2.village])
     label = f"{v1}-{v2}"
+    is_enc = (
+        o1.is_exclave_part
+        or o2.is_exclave_part
+        or o1.is_hole_ring
+        or o2.is_hole_ring
+    )
     if o1.is_hole_ring or o2.is_hole_ring:
         ref_name = f"【内环】{label}"
     elif o1.is_exclave_part or o2.is_exclave_part:
@@ -556,6 +676,11 @@ def main() -> int:
         default=3.0,
         help="外边界匹配 OSM 高等级线的最大半径（km，默认 3.0）",
     )
+    parser.add_argument(
+        "--clean-topology",
+        action="store_true",
+        help="先执行平面拓扑修复（消除原始 SHP 相邻多边形间不共点与微缝），适合未做拓扑清理的数据源",
+    )
     args = parser.parse_args()
 
     src = Path(args.input_geojson)
@@ -564,6 +689,9 @@ def main() -> int:
     feats = data.get("features", [])
     if not feats:
         raise SystemExit("输入 GeoJSON 无任何要素")
+
+    if args.clean_topology:
+        feats = clean_planar_features(feats)
 
     town_filter = set(args.town)
 
@@ -611,11 +739,11 @@ def main() -> int:
             ))
 
         rings = extract_rings(geom)
-        # 记录外飞地中心提示点
+        # 记录村级真实外飞地中心提示点（过滤 < 500 m² 微缝假碎片）
         if geom.geom_type == "MultiPolygon" and len(geom.geoms) > 1:
             parts = sorted(list(geom.geoms), key=lambda g: g.area, reverse=True)
             for p_idx, part in enumerate(parts[1:], start=2):
-                if not town_filter or town in town_filter:
+                if (not town_filter or town in town_filter) and approx_area_km2(part) >= 0.0005:
                     rp = part.representative_point()
                     enclave_pins.append((
                         qpt((rp.x, rp.y)),
@@ -625,13 +753,12 @@ def main() -> int:
                             "ref_enclave_type": "exclave",
                         },
                     ))
-        # 记录内环提示点
+        # 记录村级真实内环提示点（过滤 < 500 m² 微缝假洞）
         poly_list = [geom] if geom.geom_type == "Polygon" else list(geom.geoms)
         for poly in poly_list:
             for h_idx, interior in enumerate(poly.interiors, start=1):
-                if not town_filter or town in town_filter:
-                    from shapely.geometry import Polygon as ShpPolygon
-                    hole_poly = ShpPolygon(interior)
+                hole_poly = ShpPolygon(interior)
+                if (not town_filter or town in town_filter) and approx_area_km2(hole_poly) >= 0.0005:
                     rp = hole_poly.representative_point()
                     enclave_pins.append((
                         qpt((rp.x, rp.y)),
@@ -649,8 +776,11 @@ def main() -> int:
                     continue
                 edge_owners[canonical_edge(a, b)].append(owner)
 
-    # 2. 对每条唯一边分类并按元数据分组
-    grouped_edges: Dict[LineMeta, List[Edge]] = collections.defaultdict(list)
+    # 2. 对每条唯一边分类并按【纯拓扑归属键】分组（杜绝 is_enclave 差异把连续边界在中间截断）
+    GroupKey = Tuple[str, str, bool, str]  # (layer, admin_level, is_outer, border_label)
+    grouped_edges: Dict[GroupKey, List[Edge]] = collections.defaultdict(list)
+    group_base_meta: Dict[GroupKey, LineMeta] = {}
+    edge_enclave_flag: Dict[Edge, bool] = {}
     layer_vertex_deg: Dict[str, Dict[Coord, int]] = {
         "town": collections.Counter(),
         "village": collections.Counter(),
@@ -662,7 +792,16 @@ def main() -> int:
         meta = classify_edge(owners, outer_level=default_outer_level)
         if meta is None:
             continue
-        grouped_edges[meta].append(edge)
+        gkey: GroupKey = (meta.layer, meta.admin_level, meta.is_outer, meta.border_label)
+        grouped_edges[gkey].append(edge)
+        if gkey not in group_base_meta:
+            group_base_meta[gkey] = meta._replace(
+                is_enclave=False,
+                ref_boundary=("village" if meta.layer == "village" else meta.ref_boundary),
+                ref_name=meta.border_label,
+            )
+        if meta.is_enclave:
+            edge_enclave_flag[edge] = True
         layer_vertex_deg[meta.layer][edge[0]] += 1
         layer_vertex_deg[meta.layer][edge[1]] += 1
 
@@ -676,25 +815,102 @@ def main() -> int:
 
     town_junctions = {pt for pt, deg in layer_vertex_deg["town"].items() if deg >= 3}
 
-    # 3. 分层拼链与导出
+    # 3. 融合镇级面，独立判定真实镇级飞地/内环（面积 >= 0.01 km² = 10,000 m²）
     town_pins: List[Tuple[Coord, Dict[str, str]]] = []
+    town_enclave_pins: List[Tuple[Coord, Dict[str, str]]] = []
+    town_enclave_rings: List[LineString] = []
     for town, g_list in sorted(town_geoms.items()):
-        u_geom = unary_union(g_list)
+        u_geom = unary_union(g_list).buffer(0)
         rp = u_geom.representative_point()
         town_pins.append((qpt((rp.x, rp.y)), {"ref_boundary_pin": "town", "name": town}))
+
+        if u_geom.geom_type == "MultiPolygon" and len(u_geom.geoms) > 1:
+            t_parts = sorted(list(u_geom.geoms), key=lambda g: g.area, reverse=True)
+            for p_idx, part in enumerate(t_parts[1:], start=2):
+                if approx_area_km2(part) >= 0.01:
+                    trp = part.representative_point()
+                    town_enclave_pins.append((
+                        qpt((trp.x, trp.y)),
+                        {
+                            "ref_boundary_pin": "enclave",
+                            "name": f"【镇飞地】{town} (块{p_idx})",
+                            "ref_enclave_type": "exclave",
+                        },
+                    ))
+                    town_enclave_rings.append(LineString(part.exterior.coords))
+        t_polys = [u_geom] if u_geom.geom_type == "Polygon" else list(u_geom.geoms)
+        for t_poly in t_polys:
+            for h_idx, interior in enumerate(t_poly.interiors, start=1):
+                h_poly = ShpPolygon(interior)
+                if approx_area_km2(h_poly) >= 0.01:
+                    hrp = h_poly.representative_point()
+                    town_enclave_pins.append((
+                        qpt((hrp.x, hrp.y)),
+                        {
+                            "ref_boundary_pin": "enclave",
+                            "name": f"【镇内环】{town}内洞{'' if h_idx == 1 else h_idx}",
+                            "ref_enclave_type": "hole",
+                        },
+                    ))
+                    town_enclave_rings.append(LineString(interior.coords))
+
+    town_enclave_tree = STRtree(town_enclave_rings) if town_enclave_rings else None
 
     for layer in ("town", "village"):
         chains_with_meta: List[Tuple[LineMeta, List[Coord]]] = []
         geojson_feats: List[dict] = []
         layer_junctions: Set[Coord] = set()
         break_pts = town_junctions if layer == "town" else global_junctions
+        vdeg = layer_vertex_deg[layer]
 
         extra_transition_pins: Set[Coord] = set()
-        for meta, edges in grouped_edges.items():
-            if meta.layer != layer:
+        dropped_spurs = 0
+        for gkey, edges in grouped_edges.items():
+            if gkey[0] != layer:
                 continue
+            base_meta = group_base_meta[gkey]
             chains = trace_chains(edges, break_pts)
             for chain in chains:
+                c_len_m = chain_len_m(chain)
+                if len(chain) < 2 or c_len_m < 0.1:
+                    dropped_spurs += 1
+                    continue
+                # 剔除一端悬空（deg == 1）且长度 < 5m 的微缝毛刺
+                if (vdeg[chain[0]] == 1 or vdeg[chain[-1]] == 1) and c_len_m < 5.0:
+                    dropped_spurs += 1
+                    continue
+                # 剔除原始 SHP 微缝残留的极小闭合碎环（镇级周长 < 100m / 村级 < 30m，绝非真实行政飞地）
+                min_ring_m = 100.0 if layer == "town" else 30.0
+                if chain[0] == chain[-1] and c_len_m < min_ring_m:
+                    dropped_spurs += 1
+                    continue
+
+                # 整链判定是否为真实飞地/内环（绝不在连续普通界线中间切碎）
+                chain_is_enclave = False
+                if layer == "town" and town_enclave_tree is not None:
+                    mid = chain[len(chain) // 2]
+                    mp = Point(mid)
+                    for r_idx in town_enclave_tree.query(mp.buffer(1e-5)):
+                        if town_enclave_rings[int(r_idx)].distance(mp) <= 1e-5:
+                            chain_is_enclave = True
+                            break
+                elif layer == "village":
+                    n_seg = len(chain) - 1
+                    enc_segs = sum(
+                        1 for a, b in zip(chain, chain[1:])
+                        if edge_enclave_flag.get(canonical_edge(a, b), False)
+                    )
+                    if n_seg > 0 and enc_segs / n_seg >= 0.8:
+                        chain_is_enclave = True
+
+                meta = base_meta
+                if chain_is_enclave:
+                    meta = base_meta._replace(
+                        is_enclave=True,
+                        ref_boundary="enclave",
+                        ref_name=f"【飞地】{base_meta.border_label}",
+                    )
+
                 if meta.is_outer and osm_matcher is not None:
                     sub_parts, transitions = osm_matcher.split_outer_chain(chain, default_outer_level)
                     extra_transition_pins.update(transitions)
@@ -739,6 +955,7 @@ def main() -> int:
         pins: List[Tuple[Coord, Dict[str, str]]] = []
         if layer == "town":
             pins.extend(town_pins)
+            pins.extend(town_enclave_pins)
             for jp in layer_junctions:
                 if layer_vertex_deg["town"][jp] >= 3:
                     pins.append((jp, {"ref_boundary_pin": "junction"}))
@@ -755,7 +972,7 @@ def main() -> int:
         lvl_stat = collections.Counter(m.admin_level for m, _ in chains_with_meta)
         print(
             f"[{layer.upper()}] {gj_path.name}: {len(geojson_feats)} lines "
-            f"(levels={dict(sorted(lvl_stat.items()))}, enclave/hole={enclave_ways}) | "
+            f"(levels={dict(sorted(lvl_stat.items()))}, enclave/hole={enclave_ways}, dropped_spurs={dropped_spurs}) | "
             f"{osm_path.name}: {n_nodes} nodes, {n_ways} ways, {len(pins)} pins"
         )
 
