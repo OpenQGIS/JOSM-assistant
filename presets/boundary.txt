@@ -1,3 +1,4 @@
-# 行政边界
+# 行政边界与驻地中心点
 r/boundary=administrative
 nw/boundary=administrative
+n/place=city,town,suburb,quarter,village

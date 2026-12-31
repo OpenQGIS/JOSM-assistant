@@ -239,6 +239,30 @@ def chain_len_m(chain: List[Coord]) -> float:
     return total
 
 
+def trim_junction_crowd(chain: List[Coord], clearance_m: float) -> Tuple[List[Coord], int]:
+    """仅清理开放折线首尾交叉点附近距离小于 clearance_m 的紧邻冗余折点。
+
+    严格锁定首尾交叉点坐标不变，中间段折点保持原始精度，避免 JOSM 拖点捕捉时误吸到紧邻碎点。
+    """
+    if clearance_m <= 0.0 or len(chain) < 3 or chain[0] == chain[-1]:
+        return chain, 0
+
+    def _pt_dist_m(a: Coord, b: Coord) -> float:
+        cos_lat = math.cos(math.radians((a[1] + b[1]) * 0.5))
+        return math.hypot((b[0] - a[0]) * 111320.0 * cos_lat, (b[1] - a[1]) * 110574.0)
+
+    start, end = chain[0], chain[-1]
+    lo = 1
+    hi = len(chain) - 2
+    while lo <= hi and _pt_dist_m(start, chain[lo]) < clearance_m:
+        lo += 1
+    while hi >= lo and _pt_dist_m(end, chain[hi]) < clearance_m:
+        hi -= 1
+
+    trimmed = [start] + chain[lo : hi + 1] + [end]
+    return trimmed, len(chain) - len(trimmed)
+
+
 def clean_planar_features(
     feats: List[dict],
     sliver_max_km2: float = 0.05,
@@ -681,6 +705,12 @@ def main() -> int:
         action="store_true",
         help="先执行平面拓扑修复（消除原始 SHP 相邻多边形间不共点与微缝），适合未做拓扑清理的数据源",
     )
+    parser.add_argument(
+        "--junction-clearance-m",
+        type=float,
+        default=5.0,
+        help="仅对纯线 GeoJSON 生效：清理距首尾交叉点小于该距离(米)的紧邻冗余折点，中间段保持原始精度，*_ref.osm 保持完整节点（默认 5.0，设 0 关闭）",
+    )
     args = parser.parse_args()
 
     src = Path(args.input_geojson)
@@ -865,6 +895,7 @@ def main() -> int:
 
         extra_transition_pins: Set[Coord] = set()
         dropped_spurs = 0
+        trimmed_junction_pts = 0
         for gkey, edges in grouped_edges.items():
             if gkey[0] != layer:
                 continue
@@ -935,6 +966,8 @@ def main() -> int:
                         layer_junctions.add(sub_chain[0])
                     if sub_chain[-1] in break_pts:
                         layer_junctions.add(sub_chain[-1])
+                    gj_chain, n_trimmed = trim_junction_crowd(sub_chain, args.junction_clearance_m)
+                    trimmed_junction_pts += n_trimmed
                     geojson_feats.append({
                         "type": "Feature",
                         "properties": {
@@ -944,7 +977,7 @@ def main() -> int:
                         },
                         "geometry": {
                             "type": "LineString",
-                            "coordinates": [[pt[0], pt[1]] for pt in sub_chain],
+                            "coordinates": [[pt[0], pt[1]] for pt in gj_chain],
                         },
                     })
 
@@ -972,7 +1005,8 @@ def main() -> int:
         lvl_stat = collections.Counter(m.admin_level for m, _ in chains_with_meta)
         print(
             f"[{layer.upper()}] {gj_path.name}: {len(geojson_feats)} lines "
-            f"(levels={dict(sorted(lvl_stat.items()))}, enclave/hole={enclave_ways}, dropped_spurs={dropped_spurs}) | "
+            f"(levels={dict(sorted(lvl_stat.items()))}, enclave/hole={enclave_ways}, "
+            f"dropped_spurs={dropped_spurs}, trimmed_junction_pts={trimmed_junction_pts}) | "
             f"{osm_path.name}: {n_nodes} nodes, {n_ways} ways, {len(pins)} pins"
         )
 

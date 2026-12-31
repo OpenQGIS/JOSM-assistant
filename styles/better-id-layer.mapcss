@@ -1060,52 +1060,60 @@ way|z-14[highway=tertiary_link][tunnel] {
     casing-color: #70372f;
 }
 way|z16-[highway=unclassified][!tunnel] {
-    width: 6;
+    width: 4.8;
     z-index: 0.03;
     color: street#ddccaa;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.8;
     casing-color: #444444;
 }
 way|z15[highway=unclassified][!tunnel] {
-    width: 3.46;
+    width: 3.0;
     z-index: 0.03;
     color: street#ddccaa;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.8;
     casing-color: #444444;
 }
 way|z-14[highway=unclassified][!tunnel] {
-    width: 2;
+    width: 1.8;
     z-index: 0.03;
     color: street#ddccaa;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.6;
     casing-color: #444444;
 }
 way|z16-[highway=unclassified][tunnel] {
-    width: 6;
+    width: 4.8;
     z-index: 0.03;
     color: street#745e46;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.8;
     casing-color: #444444;
 }
 way|z15[highway=unclassified][tunnel] {
-    width: 3.46;
+    width: 3.0;
     z-index: 0.03;
     color: street#745e46;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.8;
     casing-color: #444444;
 }
 way|z-14[highway=unclassified][tunnel] {
-    width: 2;
+    width: 1.8;
     z-index: 0.03;
     color: street#745e46;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.6;
     casing-color: #444444;
+}
+way|z17[highway=unclassified] {
+    width: 5.4;
+    casing-width: 0.9;
+}
+way|z18-[highway=unclassified] {
+    width: 6.0;
+    casing-width: 1;
 }
 way[highway=escape] {
     width: 3;
@@ -1151,100 +1159,116 @@ way|z-14[highway=track] {
     casing-width: 0.3;
 }
 way|z16-[highway=residential][!tunnel] {
-    width: 6;
+    width: 4.5;
     z-index: 0.02;
     color: street#ffffff;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.8;
     casing-color: #444444;
 }
 way|z15[highway=residential][!tunnel] {
-    width: 3.46;
+    width: 2.8;
     z-index: 0.02;
     color: street#ffffff;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.7;
     casing-color: #444444;
 }
 way|z-14[highway=residential][!tunnel] {
-    width: 2;
+    width: 1.6;
     z-index: 0.02;
     color: street#ffffff;
     opacity: 1;
-    casing-width: 0.6;
+    casing-width: 0.5;
     casing-color: #444444;
 }
 way|z16-[highway=residential][tunnel] {
-    width: 6;
+    width: 4.5;
     z-index: 0.02;
     color: street#5b564b;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.8;
     casing-color: #444444;
 }
 way|z15[highway=residential][tunnel] {
-    width: 3.46;
+    width: 2.8;
     z-index: 0.02;
     color: street#5b564b;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.7;
     casing-color: #444444;
 }
 way|z-14[highway=residential][tunnel] {
-    width: 2;
+    width: 1.6;
     z-index: 0.02;
     color: street#5b564b;
     opacity: 1;
-    casing-width: 0.6;
+    casing-width: 0.5;
     casing-color: #444444;
 }
+way|z17[highway=residential] {
+    width: 5.2;
+    casing-width: 0.9;
+}
+way|z18-[highway=residential] {
+    width: 5.8;
+    casing-width: 1;
+}
 way|z16-[highway=living_street][!tunnel] {
-    width: 6;
+    width: 4.5;
     z-index: 0.01;
     color: street#c0c0c0;
     opacity: 1;
-    casing-width: 2;
+    casing-width: 1.2;
     casing-color: #ffffff;
 }
 way|z15[highway=living_street][!tunnel] {
-    width: 3.46;
+    width: 2.8;
     z-index: 0.01;
     color: street#c0c0c0;
     opacity: 1;
-    casing-width: 1.16;
+    casing-width: 0.9;
     casing-color: #ffffff;
 }
 way|z-14[highway=living_street][!tunnel] {
-    width: 2;
+    width: 1.6;
     z-index: 0.01;
     color: street#c0c0c0;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.7;
     casing-color: #ffffff;
 }
 way|z16-[highway=living_street][tunnel] {
-    width: 6;
+    width: 4.5;
     z-index: 0.01;
     color: street#656565;
     opacity: 1;
-    casing-width: 2;
+    casing-width: 1.2;
     casing-color: #444444;
 }
 way|z15[highway=living_street][tunnel] {
-    width: 3.46;
+    width: 2.8;
     z-index: 0.01;
     color: street#656565;
     opacity: 1;
-    casing-width: 1.16;
+    casing-width: 0.9;
     casing-color: #444444;
 }
 way|z-14[highway=living_street][tunnel] {
-    width: 2;
+    width: 1.6;
     z-index: 0.01;
     color: street#656565;
     opacity: 1;
-    casing-width: 1;
+    casing-width: 0.7;
     casing-color: #444444;
+}
+way|z17[highway=living_street] {
+    width: 5.2;
+    casing-width: 1.4;
+}
+way|z18-[highway=living_street] {
+    width: 5.8;
+    casing-width: 1.6;
 }
 way[highway=service][area?], relation[type=multipolygon][highway=service] {
     fill-color: service#809bc0;
@@ -6241,27 +6265,27 @@ node[natural=valley] {
 /*****************/
 
 way|z15-[waterway=river][!tunnel] {
-    width: 7;
+    width: 6;
     color: river#77d3de;
-    casing-width: 1;
+    casing-width: 0.9;
     casing-color: #3d6c71;
 }
 way|z-14[waterway=river][!tunnel] {
-    width: 4;
+    width: 3.2;
     color: river#77d3de;
-    casing-width: 1;
+    casing-width: 0.7;
     casing-color: #3d6c71;
 }
 way|z15-[waterway=river][tunnel] {
-    width: 7;
+    width: 6;
     color: river#618787;
-    casing-width: 1;
+    casing-width: 0.9;
     casing-color: #3d6c71;
 }
 way|z-14[waterway=river][tunnel] {
-    width: 4;
+    width: 3.2;
     color: river#618787;
-    casing-width: 1;
+    casing-width: 0.7;
     casing-color: #3d6c71;
 }
 area[waterway=riverbank] {
@@ -6271,16 +6295,16 @@ area[waterway=riverbank] {
 }
 way|z15-[waterway=pressurised],
 way|z15-[waterway=canal] {
-    width: 7;
+    width: 6;
     color: #77d3de;
-    casing-width: 1;
+    casing-width: 0.9;
     casing-color: #3d6c71;
 }
 way|z-14[waterway=pressurised],
 way|z-14[waterway=canal] {
-    width: 4;
+    width: 3.2;
     color: #77d3de;
-    casing-width: 1;
+    casing-width: 0.7;
     casing-color: #3d6c71;
 }
 way|z16-[waterway=pressurised] {
@@ -6295,28 +6319,40 @@ way|z-14[waterway=pressurised] {
     casing-width: 1;
     casing-color: #3d6c71;
 }
-way|z15-[waterway=stream][!tunnel] {
+way|z16-[waterway=stream][!tunnel] {
     width: 4;
     color: stream#77d3de;
     casing-width: 1;
+    casing-color: #3d6c71;
+}
+way|z15[waterway=stream][!tunnel] {
+    width: 2.5;
+    color: stream#77d3de;
+    casing-width: 0.6;
     casing-color: #3d6c71;
 }
 way|z-14[waterway=stream][!tunnel] {
-    width: 2;
+    width: 1.4;
     color: stream#77d3de;
-    casing-width: 1;
+    casing-width: 0.3;
     casing-color: #3d6c71;
 }
-way|z15-[waterway=stream][tunnel] {
+way|z16-[waterway=stream][tunnel] {
     width: 4;
     color: stream#618787;
     casing-width: 1;
     casing-color: #3d6c71;
 }
-way|z-14[waterway=stream][tunnel] {
-    width: 2;
+way|z15[waterway=stream][tunnel] {
+    width: 2.5;
     color: stream#618787;
-    casing-width: 1;
+    casing-width: 0.6;
+    casing-color: #3d6c71;
+}
+way|z-14[waterway=stream][tunnel] {
+    width: 1.4;
+    color: stream#618787;
+    casing-width: 0.3;
     casing-color: #3d6c71;
 }
 way|z15-[waterway=ditch][!tunnel],
